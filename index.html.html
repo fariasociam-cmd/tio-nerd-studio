@@ -1,0 +1,3587 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Tio Nerd Studio Pro v6.0 — Gemini AI & Eye-Line Pro</title>
+
+  <!-- PWA Meta Tags (iPhone 13 Pro Max Safari & Windows/Desktop) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tio Nerd Studio" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07090b" />
+  <link id="faviconLink" rel="icon" type="image/png" href="" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="pwaManifest" rel="manifest" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#07090b',
+            panel: '#0d1117',
+            card: '#131922',
+            mxgreen: '#00ff88',
+            btcorange: '#f7931a',
+            opsecred: '#ef4444'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- PeerJS, QRCode.js & jsQR -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #07090b;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Keep media off-screen instead of display:none so iOS Safari decodes video/audio reliably */
+    .media-offscreen {
+      position: fixed;
+      left: -9999px;
+      top: -9999px;
+      width: 2px;
+      height: 2px;
+      opacity: 0.01;
+      pointer-events: none;
+    }
+
+    /* Floating Teleprompter (Closed by default; Eye-Line Mode supported) */
+    #floatingPrompter {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 48px);
+      left: 16px;
+      width: calc(100vw - 32px);
+      max-width: 520px;
+      height: 235px;
+      background: rgba(5, 8, 10, 0.94);
+      border: 1px solid rgba(0, 255, 136, 0.42);
+      border-radius: 18px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.9);
+      z-index: 9990;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: width 0.2s ease, left 0.2s ease, top 0.2s ease;
+    }
+    #floatingPrompter.is-open {
+      display: flex;
+    }
+    #floatingPrompter.eye-line-mode {
+      width: 256px !important;
+      max-width: 78vw !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      top: calc(env(safe-area-inset-top) + 6px) !important;
+      border-color: rgba(0, 229, 255, 0.75);
+      box-shadow: 0 18px 50px rgba(0, 229, 255, 0.18), 0 20px 50px rgba(0, 0, 0, 0.92);
+    }
+    #prompterHeader {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+    #prompterBody {
+      touch-action: pan-y;
+      position: relative;
+      flex: 1;
+      overflow-y: auto;
+      padding: 36px 16px 140px 16px;
+      scroll-behavior: auto;
+    }
+    #floatingPrompter.eye-line-mode #prompterBody {
+      text-align: center;
+      padding: 30px 12px 130px 12px;
+    }
+    .prompter-guide-line {
+      position: absolute;
+      top: 34px;
+      left: 12px;
+      right: 12px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00e5ff, #00ff88, transparent);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.8);
+      pointer-events: none;
+      z-index: 5;
+    }
+    #prompterResizeHandle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 28px;
+      height: 28px;
+      touch-action: none;
+      cursor: nwse-resize;
+      z-index: 10;
+      background: linear-gradient(135deg, transparent 50%, rgba(0, 255, 136, 0.5) 50%);
+      border-bottom-right-radius: 17px;
+    }
+
+    /* Fullscreen Clean Camera Mode */
+    body.fullscreen-cam-active #topHeaderBar,
+    body.fullscreen-cam-active #bottomNavBar,
+    body.fullscreen-cam-active #recSetupPanel {
+      display: none !important;
+    }
+    body.fullscreen-cam-active main {
+      padding: 0 !important;
+      margin: 0 !important;
+      max-width: 100vw !important;
+      height: 100dvh !important;
+    }
+    body.fullscreen-cam-active #tab-gravar {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 8000 !important;
+      background: #000 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
+      align-items: center !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    body.fullscreen-cam-active #recViewportWrap {
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+    body.fullscreen-cam-active #recCanvas {
+      width: 100% !important;
+      height: 100% !important;
+      max-height: 100dvh !important;
+      object-fit: cover !important;
+    }
+
+    /* Pulsing Red Recording Border */
+    @keyframes recBorderPulse {
+      0%, 100% { box-shadow: inset 0 0 0 5px rgba(239, 68, 68, 0.95), inset 0 0 28px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.45), inset 0 0 12px rgba(239, 68, 68, 0.15); }
+    }
+    .rec-border-active {
+      animation: recBorderPulse 1.2s infinite ease-in-out;
+    }
+
+    /* Ring Light Digital Glow */
+    .ring-light-on {
+      box-shadow: inset 0 0 0 14px rgba(255, 248, 235, 0.92), inset 0 0 48px 18px rgba(255, 244, 224, 0.75) !important;
+    }
+
+    /* iOS Glass Pill */
+    .ios-glass-pill {
+      background: rgba(20, 24, 30, 0.76);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #27272a;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #00ff88;
+      cursor: pointer;
+      border: 2px solid #07090b;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-zinc-100 min-h-screen pb-24 select-none">
+
+  <!-- Offscreen Media Elements (iOS Safari hardware decoder safe) -->
+  <video id="camVideo" playsinline muted autoplay class="media-offscreen"></video>
+  <video id="screenVideo" playsinline muted autoplay class="media-offscreen"></video>
+  <video id="remoteVideo" playsinline autoplay class="media-offscreen"></video>
+  <video id="narrateVideo" playsinline class="media-offscreen"></video>
+  <canvas id="qrScanCanvas" width="320" height="320" class="media-offscreen"></canvas>
+
+  <!-- GLOBAL PULSING REC SCREEN BORDER -->
+  <div id="globalRecBorder" class="hidden fixed inset-0 pointer-events-none z-[9995] rec-border-active"></div>
+
+  <!-- GLOBAL TOP RECORDING PILL + LIVE VOICE METER -->
+  <div id="globalRecTopPill" class="hidden fixed top-[calc(env(safe-area-inset-top)+8px)] left-1/2 -translate-x-1/2 z-[9998] px-3.5 py-1.5 rounded-full bg-red-600/95 border border-red-300 shadow-[0_0_25px_rgba(239,68,68,0.85)] flex items-center gap-2 text-white">
+    <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+    <span class="text-[11px] font-black tracking-wider">REC</span>
+    <span id="globalRecClock" class="font-mono text-sm font-black">00:00</span>
+    <div class="w-10 h-2 bg-black/40 rounded-full overflow-hidden">
+      <div id="globalRecVoiceMiniBar" class="h-full bg-mxgreen transition-all duration-75" style="width: 0%;"></div>
+    </div>
+    <span id="globalChapterPill" class="text-[10px] font-mono bg-black/35 px-1.5 py-0.5 rounded">Cap 1</span>
+  </div>
+
+  <!-- FULLSCREEN COUNTDOWN OVERLAY (3... 2... 1...) -->
+  <div id="countdownOverlay" class="hidden fixed inset-0 z-[9999] bg-black/65 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+    <div id="countdownNumber" class="text-[112px] leading-none font-black text-mxgreen drop-shadow-[0_0_35px_rgba(0,255,136,0.85)] animate-pulse">
+      3
+    </div>
+    <p id="countdownSubText" class="mt-3 text-sm font-extrabold text-white tracking-wide">
+      Olhe para a lente e prepare o gancho!
+    </p>
+    <button onclick="cancelCountdown()" class="mt-6 px-4 py-2 rounded-full bg-zinc-900/90 border border-zinc-700 text-xs font-bold text-zinc-300">
+      ✕ Cancelar
+    </button>
+  </div>
+
+  <!-- TOP HEADER BAR -->
+  <header id="topHeaderBar" class="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-zinc-800/80 px-3 py-2.5">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-emerald-950 border border-mxgreen/40 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(0,255,136,0.2)]">
+          <span class="text-mxgreen font-black text-sm">◉</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-xs sm:text-sm font-extrabold tracking-wide text-white truncate">
+              TIO NERD <span class="text-mxgreen">STUDIO</span>
+            </h1>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-mxgreen/15 text-mxgreen border border-mxgreen/30">v6.0</span>
+          </div>
+          <p class="text-[10px] text-zinc-400 truncate">Gemini AI • Eye-Line • OPSEC</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Gemini AI Connection Status Pill -->
+        <button onclick="openGeminiConfigModal()" id="geminiStatusBtn" class="flex items-center gap-1 px-2 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-zinc-300">
+          <span id="geminiStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="geminiStatusLabel">IA Off</span>
+        </button>
+
+        <div id="micBadge" class="flex items-center gap-1 px-2 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[10px] font-medium text-zinc-300 max-w-[115px] truncate">
+          <span id="micDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="micLabel" class="truncate">Mic Padrão</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- FLOATING TELEPROMPTER (ULTRA-LIGHT + EYE-LINE LENS MODE + VOICE VAD) -->
+  <div id="floatingPrompter">
+    <!-- Eye-Line Lens Pointer (Visible in Eye-Line Mode) -->
+    <div id="eyeLineLensArrow" class="hidden bg-sky-500/20 border-b border-sky-400/40 py-0.5 text-center text-[9px] font-black text-sky-300 tracking-widest">
+      ▲ OLHE PARA A LENTE AQUI ▲
+    </div>
+
+    <!-- Thin Reading Progress Bar -->
+    <div class="w-full h-1 bg-zinc-900">
+      <div id="prompterProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-mxgreen transition-all duration-150" style="width: 0%;"></div>
+    </div>
+
+    <div id="prompterHeader" class="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-zinc-950/95 border-b border-zinc-800">
+      <div class="flex items-center gap-1">
+        <span class="text-zinc-500 text-xs">⋮⋮</span>
+        <button id="btnPrompterVoiceSync" onclick="togglePrompterVoiceSync()" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-mxgreen text-black transition">
+          🎙️ VOZ
+        </button>
+        <button id="btnEyeLineMode" onclick="toggleEyeLineMode()" title="Modo Olho na Lente (Coluna estreita no topo)" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-sky-300 border border-sky-500/30 transition">
+          👁️ Lente
+        </button>
+        <span id="prompterVoiceLed" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[9px] font-mono text-zinc-400">
+          <span id="prompterLedDot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+          <span id="prompterLedText">PAUSA</span>
+        </span>
+        <span id="prompterRecClock" class="hidden px-1.5 py-0.5 rounded bg-red-600 text-white font-mono text-[9px] font-black">00:00</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button onclick="changePrompterFont(-2)" class="w-6 h-6 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-white">A-</button>
+        <button onclick="changePrompterFont(2)" class="w-6 h-6 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-white">A+</button>
+        <button id="btnPrompterPlayPause" onclick="togglePrompterManualPlay()" class="w-6 h-6 rounded bg-sky-600 hover:bg-sky-500 text-[11px] font-bold text-white">▶</button>
+        <button onclick="resetPrompterScroll()" title="Voltar ao topo" class="w-6 h-6 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200">↺</button>
+        <button onclick="togglePrompterVisibility(false)" title="Fechar" class="w-6 h-6 rounded bg-zinc-800 hover:bg-red-600 text-[11px] text-zinc-300">✕</button>
+      </div>
+    </div>
+
+    <div class="prompter-guide-line"></div>
+    <div id="prompterBody" onscroll="updatePrompterProgress()">
+      <div id="prompterTextDisplay" class="text-white font-bold leading-snug tracking-tight whitespace-pre-wrap" style="font-size: 24px;">Fala pessoal, aqui é o Tio Nerd! Hoje vou te mostrar na prática como proteger sua privacidade e operar com segurança sem depender de terceiros.</div>
+    </div>
+
+    <!-- Calibrated Speed & Voice Sensitivity Bar -->
+    <div class="px-2.5 py-1.5 bg-zinc-950/95 border-t border-zinc-900 flex items-center justify-between gap-2 text-[10px] text-zinc-400">
+      <div class="flex items-center gap-1">
+        <span>Sens:</span>
+        <input id="prompterSensSlider" type="range" min="1" max="10" value="6" class="w-12 h-1" oninput="updatePrompterSens(this.value)" />
+      </div>
+      <div class="flex items-center gap-1 flex-1 justify-end">
+        <span>Vel:</span>
+        <input id="prompterSpeedSlider" type="range" min="0.30" max="2.50" step="0.05" value="1.00" class="w-20 h-1" oninput="updatePrompterSpeedLabel(this.value)" />
+        <span id="prompterSpeedLabel" class="font-mono text-mxgreen font-bold w-9 text-right">1.00x</span>
+      </div>
+    </div>
+    <div id="prompterResizeHandle" title="Arraste para redimensionar"></div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-3xl mx-auto px-3 pt-3 space-y-3">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: GRAVAR (CLEAN FULLSCREEN + SCRIPT LIBRARY + GEMINI) -->
+    <!-- ========================================================= -->
+    <section id="tab-gravar" class="space-y-3">
+
+      <!-- Camera Viewport Wrapper -->
+      <div id="recViewportWrap" class="relative w-full mx-auto bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl flex items-center justify-center" style="aspect-ratio: 9/16; max-height: 58vh;">
+        <canvas id="recCanvas" width="720" height="1280" class="w-full h-full object-contain bg-black"></canvas>
+
+        <!-- Ring Light Overlay -->
+        <div id="ringLightOverlay" class="hidden absolute inset-0 pointer-events-none ring-light-on z-10"></div>
+
+        <!-- Shorts Safe Zone Guide -->
+        <div id="safeZoneOverlay" class="hidden absolute inset-0 pointer-events-none z-10 border-2 border-dashed border-amber-400/40">
+          <div class="absolute right-2 bottom-24 w-12 h-52 rounded-xl border border-amber-400/50 bg-amber-400/10 flex items-center justify-center text-[9px] text-amber-300 font-bold text-center px-1">
+            Botões Shorts
+          </div>
+          <div class="absolute left-3 right-16 bottom-6 h-16 rounded-xl border border-amber-400/50 bg-amber-400/10 flex items-center justify-center text-[10px] text-amber-300 font-bold">
+            Área Título / Legenda YouTube
+          </div>
+        </div>
+
+        <!-- 3-Second Hook Progress Bar -->
+        <div id="hookBannerRec" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-btcorange text-black font-black text-xs shadow-lg animate-pulse">
+          ⚡ GANCHO 3s — PRENDA A ATENÇÃO!
+        </div>
+
+        <!-- QR Code OPSEC Alert Banner -->
+        <div id="qrAlertBannerRec" class="hidden absolute top-24 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-red-600 text-white text-xs font-black shadow-xl animate-bounce">
+          ⚠️ QR CODE DETECTADO NA TELA!
+        </div>
+
+        <!-- FULLSCREEN TOP HUD -->
+        <div id="fsTopHud" class="hidden absolute top-0 inset-x-0 z-30 pt-[calc(env(safe-area-inset-top)+44px)] px-4 flex items-center justify-between pointer-events-none">
+          <button onclick="exitFullscreenCamera()" class="pointer-events-auto w-9 h-9 rounded-full ios-glass-pill flex items-center justify-center text-white text-base font-bold">
+            ‹
+          </button>
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="fsSaveChapterBtn" onclick="saveCurrentChapterAndContinue()" class="hidden px-2.5 py-1 rounded-full bg-sky-600/90 border border-sky-300 text-white text-[10px] font-black shadow-lg">
+              💾 Salvar Cap. & Continuar
+            </button>
+          </div>
+          <button onclick="togglePanicStatic()" id="fsTopPanicBtn" class="pointer-events-auto px-3 py-1.5 rounded-full bg-red-600/90 border border-red-400 text-white text-[11px] font-black shadow-lg">
+            🚨 BORRAR
+          </button>
+        </div>
+
+        <!-- FULLSCREEN BOTTOM iOS-STYLE CONTROLS -->
+        <div id="fsBottomHud" class="hidden absolute bottom-0 inset-x-0 z-30 pb-[calc(env(safe-area-inset-bottom)+14px)] px-4 flex flex-col items-center gap-3.5">
+          <div class="w-full max-w-sm flex items-center justify-between px-2">
+            <button onclick="toggleRecAspect()" id="fsAspectChip" class="px-2.5 py-1 rounded-lg ios-glass-pill text-sky-400 font-mono text-xs font-extrabold">
+              9:16
+            </button>
+
+            <button onclick="discardCurrentRecording()" title="Descartar" class="w-10 h-10 rounded-full ios-glass-pill flex items-center justify-center text-zinc-200 text-sm font-bold">
+              ✕
+            </button>
+
+            <!-- Big iOS Shutter Button -->
+            <button id="fsShutterBtn" onclick="handleMainRecClick()" class="w-[74px] h-[74px] rounded-full border-4 border-white p-1 flex items-center justify-center shadow-2xl transition active:scale-95">
+              <div id="fsShutterInner" class="w-full h-full rounded-full bg-red-600 transition-all duration-200"></div>
+            </button>
+
+            <button onclick="finishAndOpenEditor()" title="Concluir e Editar" class="w-10 h-10 rounded-full ios-glass-pill flex items-center justify-center text-mxgreen text-base font-black">
+              ✓
+            </button>
+
+            <button onclick="flipCameraLive()" title="Trocar Câmera ao Vivo" class="w-10 h-10 rounded-full ios-glass-pill flex items-center justify-center text-white text-base">
+              🔄
+            </button>
+          </div>
+
+          <!-- Translucent Glass Pill with 6 Essential Icons -->
+          <div class="ios-glass-pill rounded-full px-4 py-2 flex items-center justify-between gap-4 max-w-sm w-full">
+            <button onclick="togglePanicStatic()" id="pillPanicBtn" title="Pânico Chiado OPSEC" class="w-9 h-9 rounded-full flex items-center justify-center text-lg transition">
+              🚨
+            </button>
+            <button onclick="togglePrompterVisibility()" id="pillPrompterBtn" title="Teleprompter" class="w-9 h-9 rounded-full flex items-center justify-center text-lg text-zinc-300 transition">
+              📜
+            </button>
+            <button onclick="toggleMicMute()" id="pillMicBtn" title="Microfone" class="w-9 h-9 rounded-full flex items-center justify-center text-lg bg-mxgreen/25 text-mxgreen transition">
+              🎙️
+            </button>
+            <button onclick="markErrorTimestamp()" title="Marcar Erro para Cortar" class="w-9 h-9 rounded-full flex items-center justify-center text-lg text-amber-300 transition active:scale-90">
+              ✂️
+            </button>
+            <button onclick="toggleRingLight()" id="pillRingBtn" title="Ring Light Frontal" class="w-9 h-9 rounded-full flex items-center justify-center text-lg text-zinc-200 transition">
+              💡
+            </button>
+            <button onclick="toggleFsQuickDrawer()" title="Ajustes Rápidos" class="w-9 h-9 rounded-full flex items-center justify-center text-lg text-zinc-200 transition">
+              ⚙️
+            </button>
+          </div>
+
+          <!-- Collapsible Quick Settings Sheet inside Fullscreen -->
+          <div id="fsQuickDrawer" class="hidden ios-glass-pill rounded-2xl p-3 w-full max-w-sm space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-zinc-200">Modo Olho na Lente (Teleprompter)</span>
+              <input type="checkbox" id="chkEyeLineFs" onchange="toggleEyeLineMode(this.checked)" class="accent-mxgreen w-4 h-4" />
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-zinc-200">Filtro iPhone Frontal Pro</span>
+              <input type="checkbox" id="chkFrontalProFs" checked onchange="syncCheckboxes('frontalPro', this.checked)" class="accent-mxgreen w-4 h-4" />
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-zinc-200">Alerta QR Code OPSEC</span>
+              <input type="checkbox" id="chkQrAlertFs" checked onchange="syncCheckboxes('qrAlert', this.checked)" class="accent-mxgreen w-4 h-4" />
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-zinc-200">Auto-Chiado no QR Code</span>
+              <input type="checkbox" id="chkQrAutoBlurFs" onchange="syncCheckboxes('qrAutoBlur', this.checked)" class="accent-mxgreen w-4 h-4" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETUP PANEL -->
+      <div id="recSetupPanel" class="space-y-3">
+        <!-- Primary Action Bar -->
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="enterFullscreenCamera(false)" class="py-3 px-3 rounded-xl bg-mxgreen text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,255,136,0.25)] active:scale-98 transition">
+            <span>🎬</span>
+            <span>Câmera Tela Cheia</span>
+          </button>
+          <button id="btnInlineRec" onclick="handleInlineDirectRec()" class="py-3 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg active:scale-98 transition">
+            <span id="inlineRecIcon">🔴</span>
+            <span id="inlineRecLabel">Gravar Direto</span>
+          </button>
+        </div>
+
+        <!-- Countdown, Aspect & Eye-Line Bar -->
+        <div class="bg-card border border-zinc-800/90 rounded-2xl p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button onclick="setRecAspect('9:16')" id="btnAspect916" class="px-2.5 py-1.5 rounded-lg bg-mxgreen text-black font-bold text-xs">
+                📱 9:16
+              </button>
+              <button onclick="setRecAspect('16:9')" id="btnAspect169" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 font-bold text-xs">
+                🖥️ 16:9
+              </button>
+            </div>
+
+            <!-- Countdown Selector -->
+            <div class="flex items-center gap-1 bg-zinc-950 border border-zinc-800 rounded-lg p-1 text-[11px]">
+              <span class="text-zinc-400 px-1">⏱️</span>
+              <button onclick="setCountdownSec(3)" id="cdBtn3" class="px-2 py-0.5 rounded bg-mxgreen text-black font-bold">3s</button>
+              <button onclick="setCountdownSec(5)" id="cdBtn5" class="px-2 py-0.5 rounded text-zinc-300 font-bold">5s</button>
+              <button onclick="setCountdownSec(0)" id="cdBtn0" class="px-2 py-0.5 rounded text-zinc-300 font-bold">0s</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button onclick="flipCameraLive()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs">
+                🔄 Virar
+              </button>
+              <button onclick="togglePrompterVisibility()" class="px-2.5 py-1.5 rounded-lg bg-sky-600/25 border border-sky-500/40 text-sky-300 font-bold text-xs">
+                📜 Prompter
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Mic Level Meter -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-zinc-400 font-medium">Nível do Microfone (Voz ao Vivo)</span>
+              <span id="micDbText" class="font-mono text-mxgreen font-bold">Pronto</span>
+            </div>
+            <div class="w-full h-2.5 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
+              <div id="micVuBar" class="h-full bg-gradient-to-r from-mxgreen via-amber-400 to-red-500 transition-all duration-75" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- GEMINI SCRIPT GENERATOR + SCRIPT LIBRARY -->
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-sky-400">🤖 Gerador & Biblioteca de Roteiros</span>
+              <div class="flex items-center gap-1">
+                <button onclick="saveCurrentScriptToLibrary()" class="px-2 py-1 rounded-lg bg-mxgreen/20 border border-mxgreen/40 text-mxgreen text-[10px] font-extrabold">
+                  💾 Salvar Roteiro
+                </button>
+                <button onclick="toggleScriptLibraryDrawer()" class="px-2 py-1 rounded-lg bg-zinc-800 text-zinc-200 text-[10px] font-bold">
+                  📚 Salvos (<span id="savedScriptsCount">0</span>)
+                </button>
+              </div>
+            </div>
+
+            <!-- Saved Scripts Drawer -->
+            <div id="scriptLibraryDrawer" class="hidden space-y-1.5 pt-1 border-t border-zinc-800 max-h-40 overflow-y-auto">
+              <p class="text-[10px] text-zinc-500">Nenhum roteiro salvo ainda.</p>
+            </div>
+
+            <!-- Quick Gemini Topic-to-Script Bar -->
+            <div class="flex gap-1.5">
+              <input id="aiTopicInput" type="text" placeholder="Tema para o Gemini escrever roteiro (ex: Pix privado sem KYC)..." class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-400" />
+              <button id="btnAiWriteScript" onclick="generateScriptWithGemini()" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black font-extrabold text-xs shrink-0">
+                ✨ Gerar
+              </button>
+            </div>
+          </div>
+
+          <!-- Script Input -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-bold text-zinc-200">📝 Roteiro Ativo</label>
+              <div class="flex items-center gap-2">
+                <span id="scriptStatsBadge" class="text-[10px] font-mono text-zinc-400">25 palavras • ~11s</span>
+                <button onclick="toggleEyeLineMode()" class="text-[10px] font-bold text-sky-300 underline">👁️ Olho na Lente</button>
+                <button onclick="clearScriptInput()" class="text-[11px] text-zinc-400 hover:text-white">Limpar</button>
+              </div>
+            </div>
+            <textarea id="scriptInput" rows="3" oninput="syncScriptToPrompter(this.value)" placeholder="Cole aqui um roteiro curto ou longo (até 5.000+ palavras)..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-xs text-zinc-100 focus:border-mxgreen outline-none">Fala pessoal, aqui é o Tio Nerd! Hoje vou te mostrar na prática como proteger sua privacidade e operar com segurança sem depender de terceiros.</textarea>
+          </div>
+
+          <!-- Auto-Chapter Protection for Long-Form Recording -->
+          <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+            <div>
+              <p class="text-xs font-bold text-zinc-200">🛡️ Auto-Capítulo (Proteção Vídeo Longo)</p>
+              <p class="text-[10px] text-zinc-400">Divide gravações longas em capítulos seguros para não estourar RAM no iPhone.</p>
+            </div>
+            <select id="autoChapterSelect" onchange="state.autoChapterMin = Number(this.value)" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs font-bold text-mxgreen">
+              <option value="8" selected>8 min</option>
+              <option value="15">15 min</option>
+              <option value="0">Desligado</option>
+            </select>
+          </div>
+
+          <!-- Image, Audio & OPSEC Toggles -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
+            <label class="flex items-center gap-2 bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl cursor-pointer">
+              <input type="checkbox" id="chkFrontalPro" checked onchange="syncCheckboxes('frontalPro', this.checked)" class="accent-mxgreen" />
+              <span>✨ iPhone Frontal Pro</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl cursor-pointer">
+              <input type="checkbox" id="chkRingLight" onchange="toggleRingLight(this.checked)" class="accent-mxgreen" />
+              <span>💡 Ring Light Tela</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl cursor-pointer">
+              <input type="checkbox" id="chkSafeZone" onchange="toggleSafeZone(this.checked)" class="accent-mxgreen" />
+              <span>📐 Guia Shorts</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl cursor-pointer">
+              <input type="checkbox" id="chkQrAlert" checked onchange="syncCheckboxes('qrAlert', this.checked)" class="accent-mxgreen" />
+              <span>🛡️ Alerta QR OPSEC</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900/90 border border-zinc-800 p-2 rounded-xl cursor-pointer col-span-2 sm:col-span-2">
+              <input type="checkbox" id="chkQrAutoBlur" onchange="syncCheckboxes('qrAutoBlur', this.checked)" class="accent-mxgreen" />
+              <span>📺 Auto-Chiado no QR Code</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: ESTÚDIO PC (TELA DO NOTEBOOK + PiP + OPSEC BLUR)   -->
+    <!-- ========================================================= -->
+    <section id="tab-estudio" class="hidden space-y-3">
+      <div id="iosStudioNotice" class="hidden bg-amber-950/60 border border-amber-500/50 rounded-2xl p-3 space-y-2 text-xs">
+        <p class="font-extrabold text-amber-300">📱 Você está no navegador do iPhone</p>
+        <p class="text-zinc-300">A Apple bloqueia captura de tela ao vivo dentro do Safari. Para gravar a tela do iPhone com sua câmera no cantinho, grave a tela pelo botão nativo do iPhone e abra na aba <b>🎙️ Narrar</b>.</p>
+        <button onclick="switchTab('narrar')" class="w-full py-2 rounded-xl bg-mxgreen text-black font-extrabold text-xs">
+          🎙️ Ir para Narrar (Tela do iPhone + Câmera PiP)
+        </button>
+      </div>
+
+      <div class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">💻 Estúdio Notebook (Tela + Câmera PiP)</h2>
+            <p class="text-[11px] text-zinc-400">Grave a tela do PC com sua câmera (ou iPhone remoto) no cantinho.</p>
+          </div>
+          <button onclick="toggleStudioCleanFeed()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-bold text-mxgreen">
+            📡 Clean Feed OBS
+          </button>
+        </div>
+
+        <div class="relative w-full bg-black rounded-xl overflow-hidden border border-zinc-800" style="aspect-ratio: 16/9;">
+          <canvas id="studioCanvas" width="1280" height="720" class="w-full h-full object-contain"></canvas>
+          <button onclick="togglePanicStatic()" class="absolute top-2.5 right-2.5 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-black shadow-lg">
+            🚨 BORRAR [B]
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button onclick="startScreenCapture()" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs">
+            🖥️ Compartilhar Tela
+          </button>
+          <button id="btnStudioRec" onclick="toggleStudioRecording()" class="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs">
+            🔴 Gravar Estúdio
+          </button>
+          <button onclick="addStudioOpsecBox()" class="py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold text-xs col-span-2 sm:col-span-1">
+            📺 + Chiado OPSEC Tela
+          </button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+          <button onclick="setStudioScene(1)" id="sceneBtn1" class="py-2 rounded-lg bg-mxgreen text-black font-extrabold">[1] Tela+PiP</button>
+          <button onclick="setStudioScene(2)" id="sceneBtn2" class="py-2 rounded-lg bg-zinc-800 text-zinc-300 font-bold">[2] Só Tela</button>
+          <button onclick="setStudioScene(3)" id="sceneBtn3" class="py-2 rounded-lg bg-zinc-800 text-zinc-300 font-bold">[3] Só Cam</button>
+          <button onclick="setStudioScene(4)" id="sceneBtn4" class="py-2 rounded-lg bg-zinc-800 text-zinc-300 font-bold">[4] Split</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs bg-zinc-950 p-2.5 rounded-xl border border-zinc-800">
+          <div class="flex items-center gap-2">
+            <span class="text-zinc-400">Câmera PiP:</span>
+            <select id="studioPipSource" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs">
+              <option value="local">Webcam Local</option>
+              <option value="remote">iPhone Remoto (Aba Conectar)</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="cyclePipCorner()" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-200 text-xs">📐 Mudar Canto</button>
+            <button onclick="togglePipShape()" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-200 text-xs">⭕ Redondo/Ret.</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: NARRAR VÍDEO (VOICE-OVER + ISOLATE VOICE 0%)       -->
+    <!-- ========================================================= -->
+    <section id="tab-narrar" class="hidden space-y-3">
+      <div class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-white">🎙️ Narrar Vídeo (Voice-Over)</h2>
+            <p class="text-[11px] text-zinc-400">Importe um vídeo gravado e narre por cima com o Teleprompter.</p>
+          </div>
+          <label class="px-3 py-2 rounded-xl bg-mxgreen text-black font-extrabold text-xs cursor-pointer shadow">
+            📂 Importar Vídeo
+            <input type="file" accept="video/*" onchange="loadVideoForNarration(this)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="relative w-full bg-black rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center" style="aspect-ratio: 9/16; max-height: 44vh;">
+          <canvas id="narrateCanvas" width="720" height="1280" class="w-full h-full object-contain"></canvas>
+        </div>
+
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <button id="btnMuteOrigVideo" onclick="toggleMuteOriginalVideo()" class="flex-1 py-2.5 px-3 rounded-xl bg-red-600/25 border border-red-500/60 text-red-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+              <span>🔇</span>
+              <span id="btnMuteOrigLabel">Isolar Minha Voz (Original 0%)</span>
+            </button>
+            <button onclick="togglePrompterVisibility()" class="py-2.5 px-3 rounded-xl bg-sky-600/25 border border-sky-500/40 text-sky-300 font-bold text-xs">
+              📜 Prompter
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-zinc-400">Volume Som Original do Vídeo:</span>
+            <span id="narrateOrigVolText" class="font-mono font-bold text-mxgreen">0% (Silenciado)</span>
+          </div>
+          <input id="narrateOrigVolSlider" type="range" min="0" max="100" value="0" oninput="setNarrateOrigVol(this.value)" class="w-full" />
+
+          <div class="flex items-center justify-between text-xs pt-1">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="chkNarratePip" class="accent-mxgreen" />
+              <span>Mostrar minha câmera no cantinho (PiP)</span>
+            </label>
+            <button onclick="state.narratePipRound = !state.narratePipRound" class="px-2 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">
+              ⭕ Redondo/Quad.
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnStartNarrateRec" onclick="toggleNarrationRecording()" class="py-3 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
+            <span>🔴</span>
+            <span id="btnNarrateRecText">Gravar Narração</span>
+          </button>
+          <button onclick="finishNarrationToEditor()" class="py-3 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-mxgreen font-extrabold text-xs">
+            ✓ Concluir → Editor
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: CONECTAR (iPHONE <-> NOTEBOOK WEBRTC)              -->
+    <!-- ========================================================= -->
+    <section id="tab-conectar" class="hidden space-y-3">
+      <div class="bg-card border border-zinc-800 rounded-2xl p-4 space-y-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-white">📱 Conectar iPhone ↔ Notebook</h2>
+          <p class="text-[11px] text-zinc-400">Use o iPhone como câmera sem fio do PC ou dispare o REC remotamente.</p>
+        </div>
+
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-zinc-400">Código desta Sala</p>
+              <p id="peerRoomCode" class="text-xl font-mono font-black text-mxgreen tracking-widest">GERANDO...</p>
+            </div>
+            <div id="peerQrBox" class="bg-white p-1.5 rounded-lg"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="peerTargetInput" type="text" placeholder="Digite o código do outro aparelho" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs uppercase font-mono text-white outline-none focus:border-mxgreen" />
+            <button onclick="connectToPeerRoom()" class="px-4 py-2 rounded-xl bg-mxgreen text-black font-extrabold text-xs">
+              Conectar
+            </button>
+          </div>
+          <p id="peerStatusText" class="text-[11px] text-zinc-400">Status: Aguardando pareamento...</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="sendRemoteCommand('TOGGLE_REC')" class="py-2.5 px-3 rounded-xl bg-red-600/90 text-white font-bold text-xs">
+            🔴 Disparar / Parar REC
+          </button>
+          <button onclick="sendRemoteCommand('PANIC_OPSEC')" class="py-2.5 px-3 rounded-xl bg-amber-600/90 text-white font-bold text-xs">
+            🚨 Pânico Chiado OPSEC
+          </button>
+          <button onclick="sendRemoteCommand('SYNC_SCRIPT')" class="py-2.5 px-3 rounded-xl bg-zinc-800 text-sky-300 font-bold text-xs col-span-2">
+            📜 Enviar Roteiro para o Teleprompter do Celular
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: EDITOR ULTIMATE (NATIVE VIDEO + GEMINI AI + OPSEC) -->
+    <!-- ========================================================= -->
+    <section id="tab-editor" class="hidden space-y-3">
+      <!-- Drafts List -->
+      <div id="draftsListBox" class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-white">🎬 Rascunhos Salvos no App</h2>
+          <label class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-mxgreen cursor-pointer">
+            + Importar Vídeo
+            <input type="file" accept="video/*" onchange="importVideoToDrafts(this)" class="hidden" />
+          </label>
+        </div>
+        <div id="draftsContainer" class="space-y-2 text-xs text-zinc-400">
+          Nenhuma gravação salva ainda. Grave na aba Câmera ou importe um vídeo.
+        </div>
+      </div>
+
+      <!-- Active Editor Workspace -->
+      <div id="activeEditorBox" class="hidden space-y-3">
+        <!-- Top Action Bar -->
+        <div class="flex items-center justify-between gap-1.5 bg-card border border-zinc-800 rounded-2xl p-2">
+          <button onclick="closeActiveDraft()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-xs font-bold text-zinc-300">
+            ← Voltar
+          </button>
+          <div class="min-w-0 text-center">
+            <p id="editorDraftTitle" class="text-xs font-bold text-zinc-200 truncate">Rascunho</p>
+            <p id="editorDraftMeta" class="text-[10px] font-mono text-mxgreen">0.0 MB • 00:00</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="downloadRawDraft()" title="Baixar arquivo original direto" class="px-2 py-1.5 rounded-lg bg-sky-600 text-white font-extrabold text-[11px]">
+              ⬇️ Bruto
+            </button>
+            <button onclick="openThumbnailModal()" class="px-2 py-1.5 rounded-lg bg-btcorange text-black font-extrabold text-[11px]">
+              📸 Capa
+            </button>
+            <button onclick="startExportWithOpsecCheck()" class="px-2.5 py-1.5 rounded-lg bg-red-600 text-white font-extrabold text-[11px]">
+              🚀 Exportar
+            </button>
+          </div>
+        </div>
+
+        <!-- NATIVE VISIBLE VIDEO PLAYER + TRANSPARENT OPSEC/CAPTION OVERLAY CANVAS -->
+        <div id="editorCanvasWrap" class="relative w-full bg-black rounded-2xl overflow-hidden border border-zinc-800 flex items-center justify-center" style="aspect-ratio: 9/16; max-height: 46vh;">
+          <video id="editorVideo" playsinline preload="auto" class="w-full h-full object-contain bg-black"></video>
+          <canvas id="editorOverlayCanvas" width="720" height="1280" class="absolute inset-0 w-full h-full object-contain"></canvas>
+        </div>
+
+        <!-- Playback, Native iOS Controls Toggle, Audio Diagnostic & Timeline -->
+        <div class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <button id="btnEditorPlay" onclick="toggleEditorPlay()" class="px-3.5 py-1.5 rounded-xl bg-white text-black font-extrabold text-xs">
+              ▶ Play
+            </button>
+            <button id="btnEditorMuteToggle" onclick="toggleEditorMute()" class="px-2.5 py-1.5 rounded-xl bg-emerald-950 border border-mxgreen/40 text-mxgreen font-bold text-xs">
+              🔊 Som ON
+            </button>
+            <button onclick="toggleNativeVideoControls()" class="px-2 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-[11px]">
+              🎛️ Player iOS
+            </button>
+            <span id="editorTimeLabel" class="font-mono text-xs text-zinc-300">00:00 / 00:00</span>
+          </div>
+
+          <div id="audioDiagBar" class="text-[11px] font-mono text-zinc-400 bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1 flex items-center justify-between">
+            <span>Diagnóstico de Áudio:</span>
+            <span id="audioDiagText" class="text-mxgreen font-bold">Analisando...</span>
+          </div>
+
+          <!-- Visual Timeline with Red Cut Segments -->
+          <div class="relative w-full h-9 bg-zinc-950 rounded-xl border border-zinc-800 overflow-hidden">
+            <canvas id="waveformCanvas" width="600" height="48" class="w-full h-full"></canvas>
+            <input id="editorSeekSlider" type="range" min="0" max="1000" value="0" oninput="seekEditorTimeline(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          </div>
+
+          <!-- CONTINUOUS SPEED SLIDER (0.50x to 2.00x) -->
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-mxgreen">⚡ VELOCIDADE DO VÍDEO</span>
+              <div class="flex items-center gap-2">
+                <span id="editorAdjustedDurLabel" class="text-[10px] font-mono text-zinc-400">00:00 → 00:00</span>
+                <span id="editorSpeedBadge" class="px-2 py-0.5 rounded bg-mxgreen/20 border border-mxgreen/40 font-mono text-xs font-black text-mxgreen">1.00x</span>
+              </div>
+            </div>
+            <input id="editorSpeedSlider" type="range" min="0.50" max="2.00" step="0.05" value="1.00" oninput="setEditorSpeed(this.value)" class="w-full" />
+            <div class="grid grid-cols-6 gap-1 text-[10px] font-mono">
+              <button onclick="setEditorSpeed(0.75)" id="spd_075" class="py-1 rounded bg-zinc-800 text-zinc-300 font-bold">0.75x</button>
+              <button onclick="setEditorSpeed(0.90)" id="spd_090" class="py-1 rounded bg-zinc-800 text-zinc-300 font-bold">0.90x</button>
+              <button onclick="setEditorSpeed(1.00)" id="spd_100" class="py-1 rounded bg-mxgreen text-black font-bold">1.00x</button>
+              <button onclick="setEditorSpeed(1.15)" id="spd_115" class="py-1 rounded bg-zinc-800 text-zinc-300 font-bold">1.15x</button>
+              <button onclick="setEditorSpeed(1.30)" id="spd_130" class="py-1 rounded bg-zinc-800 text-zinc-300 font-bold">1.30x</button>
+              <button onclick="setEditorSpeed(1.50)" id="spd_150" class="py-1 rounded bg-zinc-800 text-zinc-300 font-bold">1.50x</button>
+            </div>
+          </div>
+
+          <!-- Auto-Cut & Manual Cut Tools -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="autoCutSilences()" class="flex-1 py-2 px-3 rounded-xl bg-sky-500 text-black font-extrabold text-xs">
+                ⚡ Auto-Cortar Silêncios
+              </button>
+              <button onclick="clearAllCuts()" class="py-2 px-3 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-xs">
+                Limpar Cortes
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <button onclick="setManualTrimStart()" class="py-1.5 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">
+                [ Cortar Antes Daqui
+              </button>
+              <button onclick="setManualTrimEnd()" class="py-1.5 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">
+                Cortar Depois Daqui ]
+              </button>
+              <button id="btnMarkCutStart" onclick="markManualCutPoint()" class="py-1.5 px-2 rounded-lg bg-amber-600/25 border border-amber-500/50 text-amber-300 font-bold col-span-2">
+                ✂️ Marcar Início/Fim de Corte Manual no Meio
+              </button>
+            </div>
+            <div id="errorMarkersList" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 1) GEMINI AI STUDIO COPILOT: REAL SYNCED CAPTIONS + AUTO-ERROR CUTS + SEO PACK -->
+        <div class="bg-card border border-sky-500/40 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-sky-400">🤖 COPILOTO GEMINI AI (ÁUDIO → LEGENDA & CORTES)</span>
+            <button onclick="openGeminiConfigModal()" class="text-[10px] text-zinc-400 underline">Chave API</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button id="btnAiSyncCaptions" onclick="runGeminiAudioSyncCaptions()" class="py-2 px-2.5 rounded-xl bg-sky-500 text-black font-extrabold">
+              💬 Legenda Sincronizada IA
+            </button>
+            <button id="btnAiSeoPack" onclick="runGeminiSeoPublishPack()" class="py-2 px-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-mxgreen font-extrabold">
+              🚀 Título + Capa + Post X
+            </button>
+          </div>
+
+          <!-- AI Detected Error Cuts -->
+          <div id="aiErrorCutsBox" class="hidden space-y-1 pt-1">
+            <p class="text-[10px] font-bold text-amber-300">✂️ Gaguejos / Erros detectados pelo Gemini:</p>
+            <div id="aiErrorCutsList" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Editable Synced Caption Blocks -->
+          <div id="syncedCaptionsEditor" class="hidden space-y-1.5 max-h-44 overflow-y-auto pt-1 border-t border-zinc-800"></div>
+
+          <!-- Generated YouTube + X Publish Pack -->
+          <div id="aiSeoResultBox" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 space-y-1.5 text-[11px]">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-mxgreen">Pacote de Publicação (YouTube + X)</span>
+              <button onclick="copySeoPackText()" class="px-2 py-0.5 rounded bg-mxgreen text-black font-bold text-[10px]">Copiar Tudo</button>
+            </div>
+            <pre id="aiSeoResultText" class="whitespace-pre-wrap font-sans text-zinc-200 text-[11px]"></pre>
+          </div>
+        </div>
+
+        <!-- 2) MÚSICA DE FUNDO (BGM) COM AUTO-DUCKING -->
+        <div class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-mxgreen">🎵 MÚSICA DE FUNDO (BGM BAIXINHA)</span>
+            <label class="px-2.5 py-1 rounded-lg bg-mxgreen text-black font-extrabold text-[11px] cursor-pointer">
+              + Escolher Áudio
+              <input type="file" accept="audio/*" onchange="loadEditorBgm(this)" class="hidden" />
+            </label>
+          </div>
+          <p id="bgmFileName" class="text-[11px] text-zinc-400">Nenhuma música selecionada (opcional).</p>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button onclick="setBgmVolume(0.08)" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold">8% Bem Baixo</button>
+            <button onclick="setBgmVolume(0.15)" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold">15% Suave</button>
+            <button onclick="setBgmVolume(0.25)" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold">25% Normal</button>
+            <label class="ml-auto flex items-center gap-1.5 text-zinc-300 cursor-pointer">
+              <input type="checkbox" id="chkBgmDucking" checked class="accent-mxgreen" />
+              <span>Auto-Ducking</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3) CENSURA OPSEC REAL EM PIXELS (CHIADO TV / MOSAICO / PRETO) -->
+        <div class="bg-card border border-red-900/50 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-red-400">🛡️ CENSURA OPSEC (CHIADO TV / MOSAICO)</span>
+            <button onclick="addEditorCensorBox()" class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-extrabold text-[11px]">
+              + Chiado / Tarja
+            </button>
+          </div>
+          <p class="text-[10px] text-zinc-400">Arraste a caixa direto no vídeo acima e toque no canto vermelho dela para redimensionar.</p>
+          <div id="editorCensorList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- 4) B-ROLL / PRINTS NA TELA -->
+        <div class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-sky-400">🖼️ PRINTS & B-ROLL POR CIMA DA FALA</span>
+            <label class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-extrabold text-[11px] cursor-pointer">
+              + Print / Foto
+              <input type="file" accept="image/*" onchange="addEditorBroll(this)" class="hidden" />
+            </label>
+          </div>
+          <div id="editorBrollList" class="space-y-1.5 text-[11px] text-zinc-400"></div>
+        </div>
+
+        <!-- 5) LEGENDAS & SELO OPCIONAL -->
+        <div class="bg-card border border-zinc-800 rounded-2xl p-3 space-y-2.5 text-xs">
+          <span class="font-extrabold text-zinc-200 block">💬 LEGENDAS & SELO DO CANAL (OPCIONAL)</span>
+          <label class="flex items-center justify-between bg-zinc-950 p-2 rounded-xl border border-zinc-800">
+            <span>Mostrar Legendas na Tela</span>
+            <input type="checkbox" id="chkEdCaptions" checked class="accent-mxgreen w-4 h-4" />
+          </label>
+          <div class="bg-zinc-950 p-2 rounded-xl border border-zinc-800 space-y-1.5">
+            <label class="flex items-center justify-between">
+              <span>Mostrar Selo @ no Canto</span>
+              <input type="checkbox" id="chkEdHandle" class="accent-mxgreen w-4 h-4" />
+            </label>
+            <input id="edHandleText" type="text" value="@TioNerdOne" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-mxgreen font-bold" />
+          </div>
+          <label class="flex items-center justify-between bg-zinc-950 p-2 rounded-xl border border-zinc-800">
+            <span>Aviso Educativo no Rodapé</span>
+            <input type="checkbox" id="chkEdDisclaimer" class="accent-mxgreen w-4 h-4" />
+          </label>
+        </div>
+
+        <!-- Export Progress Bar -->
+        <div id="exportProgressBox" class="hidden bg-zinc-900 border border-mxgreen/40 rounded-2xl p-3 space-y-1.5">
+          <div class="flex justify-between text-xs font-bold">
+            <span class="text-mxgreen">Renderizando vídeo final...</span>
+            <span id="exportPctText">0%</span>
+          </div>
+          <div class="w-full h-2 bg-zinc-950 rounded-full overflow-hidden">
+            <div id="exportPctBar" class="h-full bg-mxgreen transition-all" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav id="bottomNavBar" class="fixed bottom-0 inset-x-0 z-40 bg-obsidian/95 backdrop-blur-md border-t border-zinc-800 pb-[env(safe-area-inset-bottom)]">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1 p-1.5 text-[10px] font-bold">
+      <button onclick="switchTab('gravar')" id="nav-gravar" class="py-1.5 rounded-xl bg-mxgreen text-black flex flex-col items-center gap-0.5">
+        <span class="text-sm">🎥</span>
+        <span>Gravar</span>
+      </button>
+      <button onclick="switchTab('estudio')" id="nav-estudio" class="py-1.5 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+        <span class="text-sm">💻</span>
+        <span>Estúdio</span>
+      </button>
+      <button onclick="switchTab('narrar')" id="nav-narrar" class="py-1.5 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+        <span class="text-sm">🎙️</span>
+        <span>Narrar</span>
+      </button>
+      <button onclick="switchTab('conectar')" id="nav-conectar" class="py-1.5 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+        <span class="text-sm">📱</span>
+        <span>Conectar</span>
+      </button>
+      <button onclick="switchTab('editor')" id="nav-editor" class="relative py-1.5 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5">
+        <span class="text-sm">🎬</span>
+        <span>Editor</span>
+        <span id="draftCountBadge" class="hidden absolute top-1 right-3 px-1.5 rounded-full bg-red-600 text-white text-[9px]">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- GEMINI API KEY CONFIG MODAL -->
+  <div id="geminiConfigModal" class="hidden fixed inset-0 z-[10000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-card border border-sky-500/50 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-black text-sky-400">🤖 Conectar Gemini API (Local)</span>
+        <button onclick="document.getElementById('geminiConfigModal').classList.add('hidden')" class="text-zinc-400 font-bold">✕</button>
+      </div>
+      <p class="text-[11px] text-zinc-300 leading-relaxed">
+        Pegue sua chave gratuita em <b>aistudio.google.com/api-keys</b> e cole abaixo. Ela fica salva <b>apenas neste aparelho</b> (nunca vai para o GitHub).
+      </p>
+      <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-sky-400" />
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="text-zinc-400">Modelo:</span>
+        <select id="geminiModelSelect" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-mxgreen font-bold">
+          <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Rápido / Áudio)</option>
+          <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+        </select>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button onclick="clearGeminiApiKey()" class="py-2 px-3 rounded-xl bg-zinc-800 text-red-400 font-bold text-xs">Remover</button>
+        <button onclick="saveGeminiApiKey()" class="flex-1 py-2 px-3 rounded-xl bg-mxgreen text-black font-extrabold text-xs">Salvar & Testar</button>
+      </div>
+      <p id="geminiTestResult" class="text-[11px] text-zinc-400"></p>
+    </div>
+  </div>
+
+  <!-- OPSEC PRE-FLIGHT CHECKLIST MODAL -->
+  <div id="opsecModal" class="hidden fixed inset-0 z-[10000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-card border border-red-500/50 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center gap-2 text-red-400 font-black text-sm">
+        <span>🛡️</span>
+        <span>CHECKLIST OPSEC PRÉ-GRAVAÇÃO</span>
+      </div>
+      <ul class="space-y-1.5 text-xs text-zinc-300">
+        <li>✅ Nenhuma seed phrase, chave privada ou QR real visível?</li>
+        <li>✅ Modo Não Perturbe ativado (sem notificações pessoais)?</li>
+        <li>✅ Se mostrar navegador, usando perfil limpo sem favoritos pessoais?</li>
+        <li>✅ Se aparecer QR Code sem querer, toque em <b>🚨 BORRAR</b> na hora.</li>
+      </ul>
+      <label class="flex items-center gap-2 text-[11px] text-zinc-400 pt-1">
+        <input type="checkbox" id="chkSkipOpsecSession" class="accent-mxgreen" />
+        <span>Não mostrar novamente nesta sessão</span>
+      </label>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeOpsecModal(false)" class="flex-1 py-2 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-xs">Cancelar</button>
+        <button onclick="closeOpsecModal(true)" class="flex-1 py-2 rounded-xl bg-mxgreen text-black font-extrabold text-xs">Tudo Seguro → REC</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- THUMBNAIL GENERATOR MODAL -->
+  <div id="thumbModal" class="hidden fixed inset-0 z-[10000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-card border border-btcorange/50 rounded-2xl max-w-md w-full p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-black text-btcorange">📸 Gerador de Capa (1280×720)</span>
+        <button onclick="document.getElementById('thumbModal').classList.add('hidden')" class="text-zinc-400 font-bold">✕</button>
+      </div>
+      <canvas id="thumbCanvas" width="1280" height="720" class="w-full rounded-xl border border-zinc-700 bg-black"></canvas>
+      <input id="thumbHeadlineInput" type="text" value="PIX PRIVADO NA PRÁTICA" oninput="renderThumbnailPreview()" class="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-black text-white uppercase" />
+      <button onclick="downloadThumbnailPng()" class="w-full py-2.5 rounded-xl bg-btcorange text-black font-extrabold text-xs">
+        ⬇️ Baixar Capa PNG (1280×720)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MATRIX FUTURISTIC CAMERA PWA ICON GENERATOR
+    // =========================================================================
+    (function generateMatrixIcon() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        const bgGrad = ctx.createRadialGradient(256, 256, 40, 256, 256, 360);
+        bgGrad.addColorStop(0, '#092618');
+        bgGrad.addColorStop(1, '#040706');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        ctx.font = 'bold 18px monospace';
+        ctx.fillStyle = 'rgba(0, 255, 136, 0.22)';
+        const chars = '01₿⚡アイウエオカキクケコ';
+        for (let x = 18; x < 500; x += 26) {
+          for (let y = 24; y < 500; y += 24) {
+            if ((x + y) % 3 === 0) ctx.fillText(chars[(x * y) % chars.length], x, y);
+          }
+        }
+
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 14;
+        ctx.shadowColor = '#00ff88';
+        ctx.shadowBlur = 24;
+        ctx.beginPath();
+        ctx.arc(256, 256, 155, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#00e5ff';
+        ctx.beginPath();
+        ctx.arc(256, 256, 108, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const lensGrad = ctx.createRadialGradient(236, 236, 10, 256, 256, 85);
+        lensGrad.addColorStop(0, '#00ff88');
+        lensGrad.addColorStop(0.45, '#064e3b');
+        lensGrad.addColorStop(1, '#020617');
+        ctx.fillStyle = lensGrad;
+        ctx.beginPath();
+        ctx.arc(256, 256, 84, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(410, 102, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        const pngUrl = c.toDataURL('image/png');
+        document.getElementById('faviconLink').href = pngUrl;
+        document.getElementById('appleTouchIcon').href = pngUrl;
+
+        const manifest = {
+          name: 'Tio Nerd Studio Pro v6.0',
+          short_name: 'Tio Nerd',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#07090b',
+          theme_color: '#07090b',
+          icons: [{ src: pngUrl, sizes: '512x512', type: 'image/png' }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        document.getElementById('pwaManifest').href = URL.createObjectURL(blob);
+      } catch (_) {}
+    })();
+
+    // =========================================================================
+    // 2. GLOBAL STATE & iOS HARDWARE AUDIO/SPEAKER ISOLATION
+    // =========================================================================
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    const state = {
+      activeTab: 'gravar',
+      facingMode: 'user',
+      recAspect: '9:16',
+      isRecording: false,
+      isFullscreenCam: false,
+      countdownSec: 3,
+      countdownTimerId: null,
+      recStartTime: 0,
+      recElapsedSec: 0,
+      chapterNumber: 1,
+      autoChapterMin: 8,
+      wakeLock: null,
+
+      panicStaticActive: false,
+      ringLightOn: false,
+      safeZoneOn: false,
+      frontalProOn: true,
+      qrAlertOn: true,
+      qrAutoBlurOn: false,
+      micMuted: false,
+      skipOpsecSession: false,
+      pendingRecAction: null,
+
+      // Media Streams (Clean Separation: Original Track -> Recorder, Cloned Track -> VAD)
+      camStream: null,
+      recAudioTrack: null,
+      vadAudioTrack: null,
+      screenStream: null,
+      remoteStream: null,
+      audioCtx: null,
+      vadSource: null,
+      analyser: null,
+      silentSink: null,
+      mediaRecorder: null,
+      recordedChunks: [],
+      errorMarkers: [],
+      lastQrBox: null,
+
+      // Teleprompter State (Delta-Time 120Hz Calibrated + Eye-Line Mode)
+      prompterVisible: false,
+      eyeLineMode: false,
+      prompterVoiceSync: true,
+      prompterManualPlaying: false,
+      prompterFontSize: 24,
+      prompterSens: 6,
+      prompterSpeedMul: 1.0,
+      prompterScrollAccum: 0,
+      voiceSmoothedRms: 0,
+      lastVoiceActiveMs: 0,
+      lastFrameTime: performance.now(),
+
+      // Script Library
+      savedScripts: [],
+
+      // Gemini API State (Stored strictly in localStorage)
+      geminiApiKey: localStorage.getItem('tn_gemini_api_key') || '',
+      geminiModel: localStorage.getItem('tn_gemini_model') || 'gemini-2.5-flash',
+
+      // Studio PC State
+      studioScene: 1,
+      pipCorner: 0,
+      pipRound: false,
+      studioOpsecBoxes: [],
+      studioRecorder: null,
+      studioChunks: [],
+
+      // Narrate State
+      narrateOrigMuted: true,
+      narrateOrigVol: 0,
+      narratePipRound: false,
+      narrateRecorder: null,
+      narrateChunks: [],
+
+      // Editor State
+      drafts: [],
+      currentDraft: null,
+      editorPlaying: false,
+      editorMuted: false,
+      editorSpeed: 1.0,
+      editorCuts: [],
+      manualCutStartTemp: null,
+      editorCensors: [],
+      editorBrolls: [],
+      syncedCaptions: [], // [{start, end, text}]
+      bgmAudioEl: null,
+      bgmVolume: 0.12
+    };
+
+    function getBestMimeType() {
+      if (isIOS) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
+        return '';
+      }
+      const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+      for (const t of types) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+      }
+      return '';
+    }
+
+    async function requestScreenWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !state.wakeLock) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    function releaseScreenWakeLock() {
+      try {
+        if (state.wakeLock) {
+          state.wakeLock.release();
+          state.wakeLock = null;
+        }
+      } catch (_) {}
+    }
+
+    // Release camera & mic completely when entering Editor so iOS unlocks main loudspeaker volume!
+    function releaseCameraAndMic() {
+      try {
+        if (state.camStream) {
+          state.camStream.getTracks().forEach(t => t.stop());
+          state.camStream = null;
+        }
+        if (state.vadAudioTrack) {
+          state.vadAudioTrack.stop();
+          state.vadAudioTrack = null;
+        }
+        state.recAudioTrack = null;
+        const camVid = document.getElementById('camVideo');
+        camVid.srcObject = null;
+        document.getElementById('micLabel').textContent = 'Mic pausado (Editor)';
+        document.getElementById('micDot').className = 'w-2 h-2 rounded-full bg-zinc-500 shrink-0';
+      } catch (_) {}
+    }
+
+    async function setupVadAnalyserFromTrack(originalAudioTrack) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!state.audioCtx) state.audioCtx = new AudioCtx();
+        if (state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+
+        if (state.vadSource) {
+          try { state.vadSource.disconnect(); } catch (_) {}
+        }
+        if (state.vadAudioTrack) {
+          try { state.vadAudioTrack.stop(); } catch (_) {}
+        }
+
+        // Clone audio track so Web Audio never touches or mutes the track sent to MediaRecorder
+        state.vadAudioTrack = originalAudioTrack.clone();
+        state.vadSource = state.audioCtx.createMediaStreamSource(new MediaStream([state.vadAudioTrack]));
+
+        state.analyser = state.audioCtx.createAnalyser();
+        state.analyser.fftSize = 512;
+        state.analyser.smoothingTimeConstant = 0.65;
+
+        if (!state.silentSink) {
+          state.silentSink = state.audioCtx.createGain();
+          state.silentSink.gain.value = 0;
+          state.silentSink.connect(state.audioCtx.destination);
+        }
+
+        state.vadSource.connect(state.analyser);
+        state.analyser.connect(state.silentSink);
+      } catch (e) {
+        console.warn('VAD analyser setup:', e);
+      }
+    }
+
+    async function initCameraAndMic() {
+      try {
+        if (state.camStream) {
+          state.camStream.getVideoTracks().forEach(t => t.stop());
+        }
+        const needAudio = !state.recAudioTrack || state.recAudioTrack.readyState === 'ended';
+        const constraints = {
+          video: {
+            facingMode: { ideal: state.facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: needAudio
+            ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            : false
+        };
+
+        const newStream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (needAudio && newStream.getAudioTracks().length > 0) {
+          state.recAudioTrack = newStream.getAudioTracks()[0];
+          state.recAudioTrack.enabled = !state.micMuted;
+          document.getElementById('micLabel').textContent = state.recAudioTrack.label || 'iPhone Microfone';
+          document.getElementById('micDot').className = 'w-2 h-2 rounded-full bg-mxgreen shrink-0';
+          await setupVadAnalyserFromTrack(state.recAudioTrack);
+        }
+
+        const combinedTracks = [newStream.getVideoTracks()[0]];
+        if (state.recAudioTrack) combinedTracks.push(state.recAudioTrack);
+        state.camStream = new MediaStream(combinedTracks);
+
+        const camVid = document.getElementById('camVideo');
+        camVid.srcObject = state.camStream;
+        await camVid.play().catch(() => {});
+      } catch (err) {
+        console.warn('Camera/Mic init:', err);
+      }
+    }
+
+    async function flipCameraLive() {
+      if (state.audioCtx && state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+      state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+      await initCameraAndMic();
+    }
+
+    function toggleMicMute() {
+      state.micMuted = !state.micMuted;
+      if (state.recAudioTrack) state.recAudioTrack.enabled = !state.micMuted;
+      if (state.vadAudioTrack) state.vadAudioTrack.enabled = !state.micMuted;
+
+      const btn = document.getElementById('pillMicBtn');
+      if (state.micMuted) {
+        btn.textContent = '🔇';
+        btn.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg bg-red-600/40 text-red-300 transition';
+      } else {
+        btn.textContent = '🎙️';
+        btn.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg bg-mxgreen/25 text-mxgreen transition';
+      }
+    }
+
+    // =========================================================================
+    // 3. GEMINI API INTEGRATION (LOCAL KEY + MULTIMODAL AUDIO CAPTIONS + WRITER)
+    // =========================================================================
+    function updateGeminiStatusBadge() {
+      const dot = document.getElementById('geminiStatusDot');
+      const lbl = document.getElementById('geminiStatusLabel');
+      if (state.geminiApiKey && state.geminiApiKey.startsWith('AIza')) {
+        dot.className = 'w-2 h-2 rounded-full bg-mxgreen';
+        lbl.textContent = 'IA Ativa';
+        lbl.className = 'text-mxgreen';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        lbl.textContent = 'Conectar IA';
+        lbl.className = 'text-zinc-300';
+      }
+    }
+
+    function openGeminiConfigModal() {
+      document.getElementById('geminiApiKeyInput').value = state.geminiApiKey;
+      document.getElementById('geminiModelSelect').value = state.geminiModel;
+      document.getElementById('geminiTestResult').textContent = '';
+      document.getElementById('geminiConfigModal').classList.remove('hidden');
+    }
+
+    async function saveGeminiApiKey() {
+      const key = document.getElementById('geminiApiKeyInput').value.trim();
+      const model = document.getElementById('geminiModelSelect').value;
+      const resEl = document.getElementById('geminiTestResult');
+
+      if (!key) {
+        resEl.textContent = 'Cole sua chave AIzaSy... gerada no Google AI Studio.';
+        return;
+      }
+
+      state.geminiApiKey = key;
+      state.geminiModel = model;
+      localStorage.setItem('tn_gemini_api_key', key);
+      localStorage.setItem('tn_gemini_model', model);
+      updateGeminiStatusBadge();
+
+      resEl.textContent = 'Testando conexão com Gemini...';
+      try {
+        const reply = await callGeminiText('Responda apenas: OK Tio Nerd conectado.');
+        resEl.className = 'text-[11px] text-mxgreen font-bold';
+        resEl.textContent = '✅ ' + reply;
+        setTimeout(() => document.getElementById('geminiConfigModal').classList.add('hidden'), 900);
+      } catch (err) {
+        resEl.className = 'text-[11px] text-red-400 font-bold';
+        resEl.textContent = '❌ Erro na chave: ' + err.message;
+      }
+    }
+
+    function clearGeminiApiKey() {
+      state.geminiApiKey = '';
+      localStorage.removeItem('tn_gemini_api_key');
+      document.getElementById('geminiApiKeyInput').value = '';
+      updateGeminiStatusBadge();
+      document.getElementById('geminiTestResult').textContent = 'Chave removida deste aparelho.';
+    }
+
+    async function callGeminiText(promptText) {
+      if (!state.geminiApiKey) {
+        openGeminiConfigModal();
+        throw new Error('Configure sua chave gratuita do Google AI Studio primeiro.');
+      }
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.geminiModel)}:generateContent`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': state.geminiApiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }]
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error((data.error && data.error.message) || 'Falha na API Gemini');
+      }
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+
+    // Generate high-retention script directly into Teleprompter
+    async function generateScriptWithGemini() {
+      const topic = document.getElementById('aiTopicInput').value.trim();
+      if (!topic) {
+        alert('Digite um tema para o Gemini escrever o roteiro (ex: Pix privado fora do banco).');
+        return;
+      }
+      const btn = document.getElementById('btnAiWriteScript');
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+      try {
+        const prompt = `Você é o Diretor de Roteiros do canal Tio Nerd (Bitcoin, autocustódia, privacidade e cripto na prática).
+Escreva um roteiro direto, natural e falado para gravar em vídeo sobre: "${topic}".
+Regras:
+- Comece com um gancho forte nos primeiros 3 segundos sem enrolação.
+- Linguagem falada, frases curtas, fáceis de ler no teleprompter.
+- Sem marcações de cena como [corta] ou [música], entregue APENAS o texto falado limpo pronto para ler.
+- Inclua no final um aviso curto educativo.`;
+        const script = await callGeminiText(prompt);
+        if (script.trim()) {
+          document.getElementById('scriptInput').value = script.trim();
+          syncScriptToPrompter(script.trim());
+          togglePrompterVisibility(true);
+        }
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Gerar';
+      }
+    }
+
+    // Extract lightweight WAV audio from recorded video and send to Gemini for exact timestamped captions + error cuts!
+    async function extractCompactWavBase64(videoBlob) {
+      const arrBuf = await videoBlob.arrayBuffer();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const audioBuf = await ctx.decodeAudioData(arrBuf);
+      const targetRate = 16000;
+      const ratio = audioBuf.sampleRate / targetRate;
+      const src = audioBuf.getChannelData(0);
+      const newLen = Math.floor(src.length / ratio);
+      const pcm16 = new Int16Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const s = Math.max(-1, Math.min(1, src[Math.floor(i * ratio)]));
+        pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+
+      // Build minimal 44-byte WAV header + 16kHz mono PCM
+      const wavBuf = new ArrayBuffer(44 + pcm16.byteLength);
+      const view = new DataView(wavBuf);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + pcm16.byteLength, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, targetRate, true);
+      view.setUint32(28, targetRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, pcm16.byteLength, true);
+      new Uint8Array(wavBuf, 44).set(new Uint8Array(pcm16.buffer));
+
+      // Convert ArrayBuffer to base64 in chunks
+      const bytes = new Uint8Array(wavBuf);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    async function runGeminiAudioSyncCaptions() {
+      if (!state.currentDraft) return;
+      if (!state.geminiApiKey) {
+        openGeminiConfigModal();
+        return;
+      }
+      const btn = document.getElementById('btnAiSyncCaptions');
+      btn.disabled = true;
+      btn.textContent = '⏳ Ouvindo áudio...';
+      try {
+        const wavBase64 = await extractCompactWavBase64(state.currentDraft.blob);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.geminiModel)}:generateContent`;
+        const prompt = `Ouça este áudio em português e retorne APENAS um JSON válido (sem markdown, sem crases) no seguinte formato exato:
+{
+  "captions": [
+    {"start": 0.0, "end": 2.4, "text": "Fala pessoal, aqui é o Tio Nerd"}
+  ],
+  "error_cuts": [
+    {"start": 4.1, "end": 5.3, "reason": "gaguejo / repetição"}
+  ]
+}
+Regras:
+- Divida "captions" em frases curtas de 3 a 6 palavras com timestamps precisos em segundos.
+- Em "error_cuts", liste apenas trechos onde o locutor gaguejou, errou e recomeçou a frase, ou fez hesitação longa ("ééé/hãã"). Se não houver erros, retorne [].`;
+
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': state.geminiApiKey
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'audio/wav', data: wavBase64 } }
+              ]
+            }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) throw new Error((data.error && data.error.message) || 'Erro na transcrição Gemini');
+
+        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(rawJson.replace(/```json|```/g, '').trim());
+        state.syncedCaptions = Array.isArray(parsed.captions) ? parsed.captions : [];
+        const errCuts = Array.isArray(parsed.error_cuts) ? parsed.error_cuts : [];
+
+        renderSyncedCaptionsEditor();
+
+        const errBox = document.getElementById('aiErrorCutsBox');
+        const errList = document.getElementById('aiErrorCutsList');
+        if (errCuts.length > 0) {
+          errBox.classList.remove('hidden');
+          errList.innerHTML = errCuts.map(ec => `
+            <button onclick="applyAiCut(${Number(ec.start)}, ${Number(ec.end)})" class="px-2 py-1 rounded bg-amber-600/25 border border-amber-500/50 text-amber-200 text-[10px] font-bold">
+              ✂️ Cortar ${Number(ec.start).toFixed(1)}s–${Number(ec.end).toFixed(1)}s (${ec.reason || 'erro'})
+            </button>
+          `).join('');
+        } else {
+          errBox.classList.add('hidden');
+        }
+      } catch (e) {
+        alert('Falha ao sincronizar legenda com Gemini: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💬 Legenda Sincronizada IA';
+      }
+    }
+
+    function applyAiCut(s, e) {
+      if (e > s) {
+        state.editorCuts.push({ start: s, end: e });
+        drawEditorWaveform();
+      }
+    }
+
+    function renderSyncedCaptionsEditor() {
+      const box = document.getElementById('syncedCaptionsEditor');
+      if (!state.syncedCaptions.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = state.syncedCaptions.map((cap, i) => `
+        <div class="flex items-center gap-1.5 bg-zinc-950 border border-zinc-800 rounded-lg p-1.5 text-[11px]">
+          <span class="font-mono text-sky-400 shrink-0">${Number(cap.start).toFixed(1)}s</span>
+          <input type="text" value="${cap.text.replace(/"/g, '&quot;')}" oninput="state.syncedCaptions[${i}].text = this.value" class="flex-1 bg-zinc-900 border border-zinc-700 rounded px-2 py-0.5 text-white" />
+        </div>
+      `).join('');
+    }
+
+    async function runGeminiSeoPublishPack() {
+      if (!state.currentDraft) return;
+      const baseText = state.syncedCaptions.length
+        ? state.syncedCaptions.map(c => c.text).join(' ')
+        : (state.currentDraft.script || document.getElementById('scriptInput').value || '');
+
+      if (!baseText.trim()) {
+        alert('Gere a legenda sincronizada primeiro ou preencha o roteiro.');
+        return;
+      }
+      const btn = document.getElementById('btnAiSeoPack');
+      btn.disabled = true;
+      btn.textContent = '⏳ Gerando...';
+      try {
+        const prompt = `Com base nesta fala do canal Tio Nerd (YouTube & X):
+"${baseText.slice(0, 3000)}"
+
+Gere em português, direto ao ponto:
+1) 3 TÍTULOS DE ALTO CLIQUE (YouTube)
+2) TEXTO CURTO PARA CAPA (máximo 4 palavras em CAIXA ALTA)
+3) DESCRIÇÃO + HASHTAGS YOUTUBE
+4) POST PRONTO PARA O X (máximo 260 caracteres, sem links)`;
+
+        const out = await callGeminiText(prompt);
+        document.getElementById('aiSeoResultBox').classList.remove('hidden');
+        document.getElementById('aiSeoResultText').textContent = out.trim();
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Título + Capa + Post X';
+      }
+    }
+
+    function copySeoPackText() {
+      const txt = document.getElementById('aiSeoResultText').textContent;
+      navigator.clipboard?.writeText(txt);
+      alert('Pacote copiado!');
+    }
+
+    // =========================================================================
+    // 4. SCRIPT LIBRARY (LOCALSTORAGE) + TELEPROMPTER (EYE-LINE + 120Hz DELTA)
+    // =========================================================================
+    function loadSavedScriptsLibrary() {
+      try {
+        state.savedScripts = JSON.parse(localStorage.getItem('tn_saved_scripts') || '[]');
+      } catch (_) {
+        state.savedScripts = [];
+      }
+      renderSavedScriptsLibrary();
+    }
+
+    function saveCurrentScriptToLibrary() {
+      const txt = document.getElementById('scriptInput').value.trim();
+      if (!txt) return;
+      const title = txt.split(/\s+/).slice(0, 6).join(' ') + '...';
+      state.savedScripts.unshift({
+        id: Date.now(),
+        title,
+        text: txt,
+        words: txt.split(/\s+/).length
+      });
+      localStorage.setItem('tn_saved_scripts', JSON.stringify(state.savedScripts.slice(0, 30)));
+      renderSavedScriptsLibrary();
+      document.getElementById('scriptLibraryDrawer').classList.remove('hidden');
+    }
+
+    function toggleScriptLibraryDrawer() {
+      document.getElementById('scriptLibraryDrawer').classList.toggle('hidden');
+    }
+
+    function loadScriptFromLibrary(id) {
+      const item = state.savedScripts.find(s => s.id === id);
+      if (!item) return;
+      document.getElementById('scriptInput').value = item.text;
+      syncScriptToPrompter(item.text);
+      togglePrompterVisibility(true);
+    }
+
+    function deleteScriptFromLibrary(id) {
+      state.savedScripts = state.savedScripts.filter(s => s.id !== id);
+      localStorage.setItem('tn_saved_scripts', JSON.stringify(state.savedScripts));
+      renderSavedScriptsLibrary();
+    }
+
+    function renderSavedScriptsLibrary() {
+      document.getElementById('savedScriptsCount').textContent = state.savedScripts.length;
+      const drawer = document.getElementById('scriptLibraryDrawer');
+      if (!state.savedScripts.length) {
+        drawer.innerHTML = '<p class="text-[10px] text-zinc-500">Nenhum roteiro salvo ainda.</p>';
+        return;
+      }
+      drawer.innerHTML = state.savedScripts.map(s => `
+        <div class="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-lg p-1.5 text-[11px]">
+          <button onclick="loadScriptFromLibrary(${s.id})" class="text-left flex-1 truncate text-zinc-200 font-semibold">
+            📄 ${s.title} <span class="text-zinc-500">(${s.words}p)</span>
+          </button>
+          <button onclick="deleteScriptFromLibrary(${s.id})" class="text-red-400 px-1.5 font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function togglePrompterVisibility(forceVal) {
+      if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume();
+      state.prompterVisible = typeof forceVal === 'boolean' ? forceVal : !state.prompterVisible;
+      const el = document.getElementById('floatingPrompter');
+      const pillBtn = document.getElementById('pillPrompterBtn');
+
+      if (state.prompterVisible) {
+        el.classList.add('is-open');
+        el.style.display = 'flex';
+        if (pillBtn) pillBtn.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg bg-sky-500/40 text-sky-200 transition';
+      } else {
+        el.classList.remove('is-open');
+        el.style.display = 'none';
+        if (pillBtn) pillBtn.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg text-zinc-300 transition';
+      }
+    }
+
+    function toggleEyeLineMode(forceVal) {
+      state.eyeLineMode = typeof forceVal === 'boolean' ? forceVal : !state.eyeLineMode;
+      const el = document.getElementById('floatingPrompter');
+      const arrow = document.getElementById('eyeLineLensArrow');
+      const btn = document.getElementById('btnEyeLineMode');
+      const chk = document.getElementById('chkEyeLineFs');
+
+      el.classList.toggle('eye-line-mode', state.eyeLineMode);
+      arrow.classList.toggle('hidden', !state.eyeLineMode);
+      if (chk) chk.checked = state.eyeLineMode;
+
+      if (state.eyeLineMode) {
+        btn.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500 text-black transition';
+        if (!state.prompterVisible) togglePrompterVisibility(true);
+      } else {
+        btn.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-sky-300 border border-sky-500/30 transition';
+        el.style.transform = '';
+      }
+    }
+
+    function togglePrompterVoiceSync() {
+      state.prompterVoiceSync = !state.prompterVoiceSync;
+      const btn = document.getElementById('btnPrompterVoiceSync');
+      if (state.prompterVoiceSync) {
+        btn.textContent = '🎙️ VOZ';
+        btn.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-mxgreen text-black transition';
+      } else {
+        btn.textContent = '⏱️ AUTO';
+        btn.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500 text-black transition';
+      }
+    }
+
+    function togglePrompterManualPlay() {
+      state.prompterManualPlaying = !state.prompterManualPlaying;
+      document.getElementById('btnPrompterPlayPause').textContent = state.prompterManualPlaying ? '⏸' : '▶';
+    }
+
+    function resetPrompterScroll() {
+      document.getElementById('prompterBody').scrollTop = 0;
+      state.prompterScrollAccum = 0;
+      updatePrompterProgress();
+    }
+
+    function updatePrompterProgress() {
+      const body = document.getElementById('prompterBody');
+      const maxScroll = Math.max(1, body.scrollHeight - body.clientHeight);
+      const pct = Math.min(100, Math.round((body.scrollTop / maxScroll) * 100));
+      document.getElementById('prompterProgressBar').style.width = pct + '%';
+    }
+
+    function changePrompterFont(delta) {
+      state.prompterFontSize = Math.min(54, Math.max(16, state.prompterFontSize + delta));
+      document.getElementById('prompterTextDisplay').style.fontSize = state.prompterFontSize + 'px';
+    }
+
+    function updatePrompterSens(val) { state.prompterSens = parseInt(val, 10) || 6; }
+    function updatePrompterSpeedLabel(val) {
+      state.prompterSpeedMul = parseFloat(val) || 1.0;
+      document.getElementById('prompterSpeedLabel').textContent = state.prompterSpeedMul.toFixed(2) + 'x';
+    }
+
+    function syncScriptToPrompter(val) {
+      const clean = val.trim();
+      document.getElementById('prompterTextDisplay').textContent = clean || 'Cole seu roteiro para ler no teleprompter...';
+      const words = clean ? clean.split(/\s+/).length : 0;
+      const estSec = Math.round((words / 135) * 60);
+      document.getElementById('scriptStatsBadge').textContent = `${words} palavras • ~${formatTime(estSec)}`;
+    }
+
+    function clearScriptInput() {
+      document.getElementById('scriptInput').value = '';
+      syncScriptToPrompter('');
+    }
+
+    // Drag, Resize & Pinch-to-Zoom for Floating Teleprompter
+    (function setupPrompterGestures() {
+      const box = document.getElementById('floatingPrompter');
+      const header = document.getElementById('prompterHeader');
+      const resizer = document.getElementById('prompterResizeHandle');
+      const body = document.getElementById('prompterBody');
+
+      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+      header.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        if (state.eyeLineMode) toggleEyeLineMode(false);
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        const rect = box.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        header.setPointerCapture(e.pointerId);
+      });
+      header.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        box.style.left = Math.min(window.innerWidth - 80, Math.max(4, origLeft + (e.clientX - startX))) + 'px';
+        box.style.top = Math.min(window.innerHeight - 80, Math.max(8, origTop + (e.clientY - startY))) + 'px';
+      });
+      header.addEventListener('pointerup', () => { dragging = false; });
+
+      let resizing = false, rStartX = 0, rStartY = 0, origW = 0, origH = 0;
+      resizer.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (state.eyeLineMode) toggleEyeLineMode(false);
+        resizing = true;
+        rStartX = e.clientX;
+        rStartY = e.clientY;
+        const rect = box.getBoundingClientRect();
+        origW = rect.width;
+        origH = rect.height;
+        resizer.setPointerCapture(e.pointerId);
+      });
+      resizer.addEventListener('pointermove', (e) => {
+        if (!resizing) return;
+        box.style.width = Math.min(window.innerWidth - 16, Math.max(220, origW + (e.clientX - rStartX))) + 'px';
+        box.style.height = Math.min(window.innerHeight - 120, Math.max(120, origH + (e.clientY - rStartY))) + 'px';
+      });
+      resizer.addEventListener('pointerup', () => { resizing = false; });
+
+      let pinchStartDist = 0, pinchStartFont = 24;
+      body.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          pinchStartFont = state.prompterFontSize;
+        }
+      }, { passive: true });
+
+      body.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          e.preventDefault();
+          const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          state.prompterFontSize = Math.min(54, Math.max(16, Math.round(pinchStartFont * (dist / pinchStartDist))));
+          document.getElementById('prompterTextDisplay').style.fontSize = state.prompterFontSize + 'px';
+        }
+      }, { passive: false });
+    })();
+
+    // =========================================================================
+    // 5. OPSEC PIXEL-LEVEL TV STATIC & MOSAIC ENGINE
+    // =========================================================================
+    function drawTvStaticNoise(ctx, x, y, w, h, labelText) {
+      const ix = Math.max(0, Math.floor(x));
+      const iy = Math.max(0, Math.floor(y));
+      const iw = Math.min(ctx.canvas.width - ix, Math.floor(w));
+      const ih = Math.min(ctx.canvas.height - iy, Math.floor(h));
+      if (iw <= 2 || ih <= 2) return;
+
+      const block = 6;
+      for (let py = iy; py < iy + ih; py += block) {
+        for (let px = ix; px < ix + iw; px += block) {
+          const v = (Math.random() * 235) | 0;
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+          ctx.fillRect(px, py, block, block);
+        }
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let sy = iy; sy < iy + ih; sy += 12) ctx.fillRect(ix, sy, iw, 3);
+
+      if (labelText) {
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+        const bw = Math.min(iw - 12, 260);
+        const bh = 32;
+        ctx.fillRect(ix + (iw - bw) / 2, iy + (ih - bh) / 2, bw, bh);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, ix + iw / 2, iy + ih / 2);
+      }
+    }
+
+    function drawPixelMosaic(ctx, x, y, w, h) {
+      const ix = Math.max(0, Math.floor(x));
+      const iy = Math.max(0, Math.floor(y));
+      const iw = Math.min(ctx.canvas.width - ix, Math.floor(w));
+      const ih = Math.min(ctx.canvas.height - iy, Math.floor(h));
+      if (iw <= 4 || ih <= 4) return;
+      const step = 18;
+      const imgData = ctx.getImageData(ix, iy, iw, ih).data;
+      for (let py = 0; py < ih; py += step) {
+        for (let px = 0; px < iw; px += step) {
+          const idx = (py * iw + px) * 4;
+          ctx.fillStyle = `rgb(${imgData[idx]},${imgData[idx + 1]},${imgData[idx + 2]})`;
+          ctx.fillRect(ix + px, iy + py, step, step);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. MAIN REAL-TIME RENDER & DELTA-TIME VOICE ANALYSER LOOP (120Hz SAFE)
+    // =========================================================================
+    let qrLastScanMs = 0;
+    const timeDomainBuf = new Uint8Array(512);
+
+    function mainLoop(now) {
+      const dt = Math.min(0.1, Math.max(0.004, (now - state.lastFrameTime) / 1000));
+      state.lastFrameTime = now;
+
+      let currentRms = 0;
+      if (state.analyser && !state.micMuted && state.activeTab !== 'editor') {
+        state.analyser.getByteTimeDomainData(timeDomainBuf);
+        let sumSq = 0;
+        for (let i = 0; i < timeDomainBuf.length; i++) {
+          const norm = (timeDomainBuf[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        currentRms = Math.sqrt(sumSq / timeDomainBuf.length);
+      }
+
+      state.voiceSmoothedRms = state.voiceSmoothedRms * 0.65 + currentRms * 0.35;
+      const vuPct = Math.min(100, Math.round(state.voiceSmoothedRms * 480));
+      const vuBar = document.getElementById('micVuBar');
+      if (vuBar) vuBar.style.width = vuPct + '%';
+      const miniBar = document.getElementById('globalRecVoiceMiniBar');
+      if (miniBar) miniBar.style.width = vuPct + '%';
+
+      const threshold = 0.062 - (state.prompterSens * 0.0052);
+      const isSpeaking = state.voiceSmoothedRms > threshold;
+      if (isSpeaking) state.lastVoiceActiveMs = now;
+
+      // Delta-time calibrated Teleprompter scroll (~36 px/sec at 1.00x regardless of 60Hz or 120Hz)
+      if (state.prompterVisible) {
+        const ledDot = document.getElementById('prompterLedDot');
+        const ledTxt = document.getElementById('prompterLedText');
+        const body = document.getElementById('prompterBody');
+        const basePxPerSec = 36 * state.prompterSpeedMul * (state.prompterFontSize / 24);
+
+        if (state.prompterVoiceSync) {
+          const speakingHold = (now - state.lastVoiceActiveMs) < 340;
+          if (speakingHold) {
+            ledDot.className = 'w-2 h-2 rounded-full bg-mxgreen shadow-[0_0_8px_#00ff88]';
+            ledTxt.textContent = 'OUVINDO';
+            ledTxt.className = 'text-mxgreen font-bold';
+            state.prompterScrollAccum += basePxPerSec * dt;
+            if (state.prompterScrollAccum >= 1) {
+              const px = Math.floor(state.prompterScrollAccum);
+              body.scrollTop += px;
+              state.prompterScrollAccum -= px;
+            }
+          } else {
+            ledDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+            ledTxt.textContent = 'PAUSA';
+            ledTxt.className = 'text-amber-300';
+          }
+        } else if (state.prompterManualPlaying) {
+          ledDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+          ledTxt.textContent = 'AUTO';
+          state.prompterScrollAccum += basePxPerSec * dt;
+          if (state.prompterScrollAccum >= 1) {
+            const px = Math.floor(state.prompterScrollAccum);
+            body.scrollTop += px;
+            state.prompterScrollAccum -= px;
+          }
+        }
+      }
+
+      if (state.activeTab === 'gravar') {
+        renderCameraCanvas(now);
+      } else if (state.activeTab === 'estudio') {
+        renderStudioCanvas();
+      } else if (state.activeTab === 'narrar') {
+        renderNarrateCanvas(isSpeaking);
+      } else if (state.activeTab === 'editor' && state.currentDraft) {
+        renderEditorOverlay();
+      }
+
+      // Recording Clocks + Auto-Chapter Split
+      if (state.isRecording) {
+        state.recElapsedSec = (Date.now() - state.recStartTime) / 1000;
+        const formatted = formatTime(state.recElapsedSec);
+        document.getElementById('globalRecClock').textContent = formatted;
+        document.getElementById('prompterRecClock').textContent = formatted;
+        document.getElementById('globalChapterPill').textContent = `Cap ${state.chapterNumber}`;
+
+        const hookEl = document.getElementById('hookBannerRec');
+        if (state.recElapsedSec <= 3.0) hookEl.classList.remove('hidden');
+        else hookEl.classList.add('hidden');
+
+        if (state.autoChapterMin > 0 && state.recElapsedSec >= state.autoChapterMin * 60) {
+          saveCurrentChapterAndContinue();
+        }
+      }
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    function renderCameraCanvas(now) {
+      const canvas = document.getElementById('recCanvas');
+      const ctx = canvas.getContext('2d');
+      const vid = document.getElementById('camVideo');
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (vid.readyState >= 2) {
+        ctx.save();
+        if (state.frontalProOn) ctx.filter = 'contrast(1.07) brightness(1.05) saturate(1.08)';
+        if (state.facingMode === 'user') {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        drawCoverVideo(ctx, vid, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+
+      if (state.qrAlertOn && window.jsQR && vid.readyState >= 2 && (now - qrLastScanMs > 450)) {
+        qrLastScanMs = now;
+        try {
+          const qc = document.getElementById('qrScanCanvas');
+          const qctx = qc.getContext('2d');
+          qctx.drawImage(canvas, 0, 0, qc.width, qc.height);
+          const img = qctx.getImageData(0, 0, qc.width, qc.height);
+          const code = jsQR(img.data, qc.width, qc.height);
+          if (code && code.location) {
+            const sx = canvas.width / qc.width;
+            const sy = canvas.height / qc.height;
+            const minX = Math.min(code.location.topLeftCorner.x, code.location.bottomLeftCorner.x) * sx - 16;
+            const minY = Math.min(code.location.topLeftCorner.y, code.location.topRightCorner.y) * sy - 16;
+            const maxX = Math.max(code.location.topRightCorner.x, code.location.bottomRightCorner.x) * sx + 16;
+            const maxY = Math.max(code.location.bottomLeftCorner.y, code.location.bottomRightCorner.y) * sy + 16;
+            state.lastQrBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+            document.getElementById('qrAlertBannerRec').classList.remove('hidden');
+          } else {
+            state.lastQrBox = null;
+            document.getElementById('qrAlertBannerRec').classList.add('hidden');
+          }
+        } catch (_) {}
+      }
+
+      if (state.lastQrBox && state.qrAutoBlurOn) {
+        drawTvStaticNoise(ctx, state.lastQrBox.x, state.lastQrBox.y, state.lastQrBox.w, state.lastQrBox.h, 'QR OCULTO');
+      }
+      if (state.panicStaticActive) {
+        drawTvStaticNoise(ctx, 0, 0, canvas.width, canvas.height, '🔒 DADO SENSÍVEL OCULTO');
+      }
+    }
+
+    function drawCoverVideo(ctx, vid, dx, dy, dw, dh) {
+      const vw = vid.videoWidth || 720;
+      const vh = vid.videoHeight || 1280;
+      const scale = Math.max(dw / vw, dh / vh);
+      const sw = dw / scale;
+      const sh = dh / scale;
+      const sx = (vw - sw) / 2;
+      const sy = (vh - sh) / 2;
+      ctx.drawImage(vid, sx, sy, sw, sh, dx, dy, dw, dh);
+    }
+
+    // =========================================================================
+    // 7. COUNTDOWN, RECORDING & CHAPTER SPLIT CONTROLS
+    // =========================================================================
+    function setCountdownSec(sec) {
+      state.countdownSec = sec;
+      [3, 5, 0].forEach(v => {
+        document.getElementById('cdBtn' + v).className = (v === sec)
+          ? 'px-2 py-0.5 rounded bg-mxgreen text-black font-bold'
+          : 'px-2 py-0.5 rounded text-zinc-300 font-bold';
+      });
+    }
+
+    function runCountdownThen(actionFn) {
+      if (state.countdownSec <= 0) {
+        actionFn();
+        return;
+      }
+      let rem = state.countdownSec;
+      const overlay = document.getElementById('countdownOverlay');
+      const numEl = document.getElementById('countdownNumber');
+      const subEl = document.getElementById('countdownSubText');
+
+      numEl.textContent = rem;
+      subEl.textContent = 'Olhe para a lente e prepare o gancho!';
+      overlay.classList.remove('hidden');
+
+      state.countdownTimerId = setInterval(() => {
+        rem -= 1;
+        if (rem > 0) {
+          numEl.textContent = rem;
+        } else {
+          clearInterval(state.countdownTimerId);
+          state.countdownTimerId = null;
+          numEl.textContent = '🔴 REC';
+          subEl.textContent = 'GRAVANDO AGORA!';
+          setTimeout(() => overlay.classList.add('hidden'), 320);
+          actionFn();
+        }
+      }, 1000);
+    }
+
+    function cancelCountdown() {
+      if (state.countdownTimerId) {
+        clearInterval(state.countdownTimerId);
+        state.countdownTimerId = null;
+      }
+      document.getElementById('countdownOverlay').classList.add('hidden');
+    }
+
+    async function enterFullscreenCamera(autoStartRec) {
+      if (state.audioCtx && state.audioCtx.state === 'suspended') await state.audioCtx.resume();
+      if (!state.camStream) await initCameraAndMic();
+
+      state.isFullscreenCam = true;
+      document.body.classList.add('fullscreen-cam-active');
+      document.getElementById('fsTopHud').classList.remove('hidden');
+      document.getElementById('fsBottomHud').classList.remove('hidden');
+      togglePrompterVisibility(true);
+
+      if (autoStartRec && !state.isRecording) handleMainRecClick();
+    }
+
+    function exitFullscreenCamera() {
+      state.isFullscreenCam = false;
+      document.body.classList.remove('fullscreen-cam-active');
+      document.getElementById('fsTopHud').classList.add('hidden');
+      document.getElementById('fsBottomHud').classList.add('hidden');
+    }
+
+    function handleInlineDirectRec() {
+      if (state.isRecording) {
+        stopCameraRecording(true);
+      } else {
+        enterFullscreenCamera(true);
+      }
+    }
+
+    function toggleFsQuickDrawer() {
+      document.getElementById('fsQuickDrawer').classList.toggle('hidden');
+    }
+
+    function handleMainRecClick() {
+      if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume();
+      if (!state.isRecording) {
+        if (!state.skipOpsecSession) {
+          state.pendingRecAction = () => runCountdownThen(startCameraRecording);
+          document.getElementById('opsecModal').classList.remove('hidden');
+          return;
+        }
+        runCountdownThen(startCameraRecording);
+      } else {
+        stopCameraRecording(true);
+      }
+    }
+
+    function closeOpsecModal(confirmed) {
+      if (document.getElementById('chkSkipOpsecSession').checked) state.skipOpsecSession = true;
+      document.getElementById('opsecModal').classList.add('hidden');
+      if (confirmed && typeof state.pendingRecAction === 'function') {
+        const fn = state.pendingRecAction;
+        state.pendingRecAction = null;
+        fn();
+      }
+    }
+
+    async function startCameraRecording(isContinuationChapter) {
+      if (!state.camStream || !state.recAudioTrack || state.recAudioTrack.readyState === 'ended') {
+        await initCameraAndMic();
+      }
+      if (!isContinuationChapter) state.chapterNumber = 1;
+
+      const canvas = document.getElementById('recCanvas');
+      const canvasStream = canvas.captureStream(30);
+      const tracks = [...canvasStream.getVideoTracks()];
+      if (state.recAudioTrack) tracks.push(state.recAudioTrack);
+
+      const mixedStream = new MediaStream(tracks);
+      const mime = getBestMimeType();
+      state.recordedChunks = [];
+      state.mediaRecorder = mime
+        ? new MediaRecorder(mixedStream, { mimeType: mime })
+        : new MediaRecorder(mixedStream);
+
+      state.mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+      };
+
+      const capNumAtStart = state.chapterNumber;
+      const durAtStart = () => Math.max(1, Math.round((Date.now() - state.recStartTime) / 1000));
+
+      state.mediaRecorder.onstop = () => {
+        const estDur = durAtStart();
+        const blobType = state.mediaRecorder.mimeType || 'video/mp4';
+        const blob = new Blob(state.recordedChunks, { type: blobType });
+        state.recordedChunks = [];
+        if (blob.size > 0) {
+          const title = `TioNerd_Cap${capNumAtStart}_${state.recAspect.replace(':', 'x')}`;
+          saveBlobToDrafts(blob, title, [...state.errorMarkers], estDur, !state.isRecording);
+        }
+        state.errorMarkers = [];
+      };
+
+      state.mediaRecorder.start(500);
+      state.isRecording = true;
+      state.recStartTime = Date.now();
+      requestScreenWakeLock();
+      updateRecordingVisualIndicators(true);
+
+      if (!isContinuationChapter && state.prompterVisible) resetPrompterScroll();
+    }
+
+    function saveCurrentChapterAndContinue() {
+      if (!state.isRecording || !state.mediaRecorder) return;
+      state.mediaRecorder.stop();
+      state.chapterNumber += 1;
+      setTimeout(() => {
+        if (state.isRecording) startCameraRecording(true);
+      }, 220);
+    }
+
+    function stopCameraRecording(goToEditorAfter) {
+      state.isRecording = false;
+      releaseScreenWakeLock();
+      updateRecordingVisualIndicators(false);
+
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        state.mediaRecorder.stop();
+      }
+      if (goToEditorAfter) {
+        setTimeout(() => {
+          exitFullscreenCamera();
+          switchTab('editor');
+        }, 420);
+      }
+    }
+
+    function finishAndOpenEditor() {
+      if (state.isRecording) stopCameraRecording(true);
+      else {
+        exitFullscreenCamera();
+        switchTab('editor');
+      }
+    }
+
+    function discardCurrentRecording() {
+      if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        state.mediaRecorder.onstop = () => {};
+        state.mediaRecorder.stop();
+      }
+      state.isRecording = false;
+      state.recordedChunks = [];
+      state.errorMarkers = [];
+      releaseScreenWakeLock();
+      updateRecordingVisualIndicators(false);
+    }
+
+    function markErrorTimestamp() {
+      if (!state.isRecording) return;
+      state.errorMarkers.push(Number(state.recElapsedSec.toFixed(1)));
+      const pill = document.getElementById('globalRecTopPill');
+      pill.classList.add('scale-110');
+      setTimeout(() => pill.classList.remove('scale-110'), 300);
+    }
+
+    function updateRecordingVisualIndicators(recording) {
+      const inner = document.getElementById('fsShutterInner');
+      const border = document.getElementById('globalRecBorder');
+      const topPill = document.getElementById('globalRecTopPill');
+      const prompterClock = document.getElementById('prompterRecClock');
+      const saveCapBtn = document.getElementById('fsSaveChapterBtn');
+
+      if (recording) {
+        inner.className = 'w-7 h-7 rounded-md bg-red-600 transition-all duration-200';
+        border.classList.remove('hidden');
+        topPill.classList.remove('hidden');
+        prompterClock.classList.remove('hidden');
+        saveCapBtn.classList.remove('hidden');
+        document.getElementById('inlineRecIcon').textContent = '⏹️';
+        document.getElementById('inlineRecLabel').textContent = 'Parar & Editar';
+      } else {
+        inner.className = 'w-full h-full rounded-full bg-red-600 transition-all duration-200';
+        border.classList.add('hidden');
+        topPill.classList.add('hidden');
+        prompterClock.classList.add('hidden');
+        saveCapBtn.classList.add('hidden');
+        document.getElementById('hookBannerRec').classList.add('hidden');
+        document.getElementById('inlineRecIcon').textContent = '🔴';
+        document.getElementById('inlineRecLabel').textContent = 'Gravar Direto';
+      }
+    }
+
+    function setRecAspect(aspect) {
+      state.recAspect = aspect;
+      const canvas = document.getElementById('recCanvas');
+      const wrap = document.getElementById('recViewportWrap');
+      document.getElementById('fsAspectChip').textContent = aspect;
+
+      if (aspect === '9:16') {
+        canvas.width = 720;
+        canvas.height = 1280;
+        wrap.style.aspectRatio = '9/16';
+        document.getElementById('btnAspect916').className = 'px-2.5 py-1.5 rounded-lg bg-mxgreen text-black font-bold text-xs';
+        document.getElementById('btnAspect169').className = 'px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 font-bold text-xs';
+      } else {
+        canvas.width = 1280;
+        canvas.height = 720;
+        wrap.style.aspectRatio = '16/9';
+        document.getElementById('btnAspect169').className = 'px-2.5 py-1.5 rounded-lg bg-mxgreen text-black font-bold text-xs';
+        document.getElementById('btnAspect916').className = 'px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 font-bold text-xs';
+      }
+    }
+
+    function toggleRecAspect() { setRecAspect(state.recAspect === '9:16' ? '16:9' : '9:16'); }
+
+    function togglePanicStatic() {
+      state.panicStaticActive = !state.panicStaticActive;
+      const pill = document.getElementById('pillPanicBtn');
+      const topBtn = document.getElementById('fsTopPanicBtn');
+      if (state.panicStaticActive) {
+        if (pill) pill.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg bg-red-600 text-white animate-pulse';
+        if (topBtn) topBtn.textContent = '📺 CHIADO ATIVO';
+      } else {
+        if (pill) pill.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg transition';
+        if (topBtn) topBtn.textContent = '🚨 BORRAR';
+      }
+    }
+
+    function toggleRingLight(forceVal) {
+      state.ringLightOn = typeof forceVal === 'boolean' ? forceVal : !state.ringLightOn;
+      document.getElementById('chkRingLight').checked = state.ringLightOn;
+      const overlay = document.getElementById('ringLightOverlay');
+      const pill = document.getElementById('pillRingBtn');
+      if (state.ringLightOn) {
+        overlay.classList.remove('hidden');
+        if (pill) pill.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg bg-amber-300/30 text-amber-200';
+      } else {
+        overlay.classList.add('hidden');
+        if (pill) pill.className = 'w-9 h-9 rounded-full flex items-center justify-center text-lg text-zinc-200';
+      }
+    }
+
+    function toggleSafeZone(val) {
+      state.safeZoneOn = val;
+      document.getElementById('safeZoneOverlay').classList.toggle('hidden', !val);
+    }
+
+    function syncCheckboxes(key, val) {
+      if (key === 'frontalPro') {
+        state.frontalProOn = val;
+        document.getElementById('chkFrontalPro').checked = val;
+        document.getElementById('chkFrontalProFs').checked = val;
+      } else if (key === 'qrAlert') {
+        state.qrAlertOn = val;
+        document.getElementById('chkQrAlert').checked = val;
+        document.getElementById('chkQrAlertFs').checked = val;
+      } else if (key === 'qrAutoBlur') {
+        state.qrAutoBlurOn = val;
+        document.getElementById('chkQrAutoBlur').checked = val;
+        document.getElementById('chkQrAutoBlurFs').checked = val;
+      }
+    }
+
+    // =========================================================================
+    // 8. NARRATE VIDEO TAB (VOICE-OVER + 1-TAP SILENCE ORIGINAL 0%)
+    // =========================================================================
+    function loadVideoForNarration(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const vid = document.getElementById('narrateVideo');
+      vid.src = URL.createObjectURL(file);
+      vid.loop = true;
+      vid.muted = state.narrateOrigMuted;
+      vid.volume = state.narrateOrigVol / 100;
+      vid.play().catch(() => {});
+
+      const canvas = document.getElementById('narrateCanvas');
+      vid.onloadedmetadata = () => {
+        if (vid.videoWidth > vid.videoHeight) {
+          canvas.width = 1280;
+          canvas.height = 720;
+        } else {
+          canvas.width = 720;
+          canvas.height = 1280;
+        }
+      };
+    }
+
+    function toggleMuteOriginalVideo() {
+      state.narrateOrigMuted = !state.narrateOrigMuted;
+      setNarrateOrigVol(state.narrateOrigMuted ? 0 : 30);
+    }
+
+    function setNarrateOrigVol(val) {
+      const num = parseInt(val, 10) || 0;
+      state.narrateOrigVol = num;
+      state.narrateOrigMuted = (num === 0);
+
+      document.getElementById('narrateOrigVolSlider').value = num;
+      const vid = document.getElementById('narrateVideo');
+      vid.muted = (num === 0);
+      vid.volume = num / 100;
+
+      const btn = document.getElementById('btnMuteOrigVideo');
+      const lbl = document.getElementById('btnMuteOrigLabel');
+      const txt = document.getElementById('narrateOrigVolText');
+
+      if (num === 0) {
+        btn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-red-600/25 border border-red-500/60 text-red-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition';
+        lbl.textContent = 'Isolar Minha Voz (Original 0%)';
+        txt.textContent = '0% (Silenciado)';
+      } else {
+        btn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 transition';
+        lbl.textContent = 'Silenciar Original (0%)';
+        txt.textContent = `${num}% (Auto-Ducking)`;
+      }
+    }
+
+    function renderNarrateCanvas(isSpeaking) {
+      const canvas = document.getElementById('narrateCanvas');
+      const ctx = canvas.getContext('2d');
+      const vid = document.getElementById('narrateVideo');
+
+      ctx.fillStyle = '#050709';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (vid.readyState >= 2) {
+        if (!state.narrateOrigMuted && state.narrateOrigVol > 0) {
+          const base = state.narrateOrigVol / 100;
+          vid.volume = isSpeaking ? base * 0.2 : base;
+        }
+        drawCoverVideo(ctx, vid, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.fillStyle = '#71717a';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Toque em "Importar Vídeo" para narrar por cima', canvas.width / 2, canvas.height / 2);
+      }
+
+      if (document.getElementById('chkNarratePip').checked) {
+        const camVid = document.getElementById('camVideo');
+        if (camVid.readyState >= 2) {
+          const pw = Math.round(canvas.width * 0.28);
+          const ph = state.narratePipRound ? pw : Math.round(pw * 1.25);
+          const px = canvas.width - pw - 20;
+          const py = canvas.height - ph - 20;
+          ctx.save();
+          if (state.narratePipRound) {
+            ctx.beginPath();
+            ctx.arc(px + pw / 2, py + ph / 2, pw / 2, 0, Math.PI * 2);
+            ctx.clip();
+          }
+          drawCoverVideo(ctx, camVid, px, py, pw, ph);
+          ctx.restore();
+          ctx.strokeStyle = '#00ff88';
+          ctx.lineWidth = 4;
+          if (state.narratePipRound) {
+            ctx.beginPath();
+            ctx.arc(px + pw / 2, py + ph / 2, pw / 2, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.strokeRect(px, py, pw, ph);
+          }
+        }
+      }
+    }
+
+    async function toggleNarrationRecording() {
+      if (!state.camStream || !state.recAudioTrack || state.recAudioTrack.readyState === 'ended') {
+        await initCameraAndMic();
+      }
+      const btn = document.getElementById('btnStartNarrateRec');
+      const txt = document.getElementById('btnNarrateRecText');
+
+      if (!state.narrateRecorder || state.narrateRecorder.state === 'inactive') {
+        const vid = document.getElementById('narrateVideo');
+        vid.currentTime = 0;
+        vid.play().catch(() => {});
+
+        const canvas = document.getElementById('narrateCanvas');
+        const stream = canvas.captureStream(30);
+        if (state.recAudioTrack) stream.addTrack(state.recAudioTrack);
+
+        const mime = getBestMimeType();
+        state.narrateChunks = [];
+        state.narrateRecorder = mime
+          ? new MediaRecorder(stream, { mimeType: mime })
+          : new MediaRecorder(stream);
+
+        const startT = Date.now();
+        state.narrateRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) state.narrateChunks.push(e.data);
+        };
+        state.narrateRecorder.onstop = () => {
+          const estDur = Math.max(1, Math.round((Date.now() - startT) / 1000));
+          const blob = new Blob(state.narrateChunks, { type: state.narrateRecorder.mimeType || 'video/mp4' });
+          saveBlobToDrafts(blob, `Narracao_TioNerd_${Date.now().toString().slice(-4)}`, [], estDur, true);
+        };
+
+        state.narrateRecorder.start(500);
+        state.isRecording = true;
+        state.recStartTime = Date.now();
+        updateRecordingVisualIndicators(true);
+        txt.textContent = 'Parar Narração';
+        btn.classList.add('animate-pulse');
+        if (state.prompterVisible) resetPrompterScroll();
+      } else {
+        state.isRecording = false;
+        updateRecordingVisualIndicators(false);
+        state.narrateRecorder.stop();
+        txt.textContent = 'Gravar Narração';
+        btn.classList.remove('animate-pulse');
+      }
+    }
+
+    function finishNarrationToEditor() {
+      if (state.narrateRecorder && state.narrateRecorder.state !== 'inactive') {
+        state.isRecording = false;
+        updateRecordingVisualIndicators(false);
+        state.narrateRecorder.stop();
+      }
+      setTimeout(() => switchTab('editor'), 400);
+    }
+
+    // =========================================================================
+    // 9. ESTÚDIO PC & WEBRTC PEERJS CONNECT
+    // =========================================================================
+    async function startScreenCapture() {
+      try {
+        state.screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        const sv = document.getElementById('screenVideo');
+        sv.srcObject = state.screenStream;
+        await sv.play();
+      } catch (_) {
+        alert('Compartilhamento de tela disponível no navegador do Notebook/Desktop.');
+      }
+    }
+
+    function setStudioScene(n) {
+      state.studioScene = n;
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('sceneBtn' + i).className = (i === n)
+          ? 'py-2 rounded-lg bg-mxgreen text-black font-extrabold'
+          : 'py-2 rounded-lg bg-zinc-800 text-zinc-300 font-bold';
+      }
+    }
+
+    function cyclePipCorner() { state.pipCorner = (state.pipCorner + 1) % 4; }
+    function togglePipShape() { state.pipRound = !state.pipRound; }
+    function toggleStudioCleanFeed() {
+      document.getElementById('topHeaderBar').classList.toggle('hidden');
+      document.getElementById('bottomNavBar').classList.toggle('hidden');
+    }
+    function addStudioOpsecBox() { state.studioOpsecBoxes.push({ x: 380, y: 200, w: 320, h: 140 }); }
+
+    function renderStudioCanvas() {
+      const c = document.getElementById('studioCanvas');
+      const ctx = c.getContext('2d');
+      const sv = document.getElementById('screenVideo');
+      const pipSrc = document.getElementById('studioPipSource').value === 'remote'
+        ? document.getElementById('remoteVideo')
+        : document.getElementById('camVideo');
+
+      ctx.fillStyle = '#07090b';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      if ((state.studioScene === 1 || state.studioScene === 2) && sv.readyState >= 2) {
+        drawCoverVideo(ctx, sv, 0, 0, c.width, c.height);
+      }
+      if (state.studioScene === 3 && pipSrc.readyState >= 2) {
+        drawCoverVideo(ctx, pipSrc, 0, 0, c.width, c.height);
+      }
+      if (state.studioScene === 4) {
+        if (sv.readyState >= 2) drawCoverVideo(ctx, sv, 0, 0, c.width * 0.65, c.height);
+        if (pipSrc.readyState >= 2) drawCoverVideo(ctx, pipSrc, c.width * 0.65, 0, c.width * 0.35, c.height);
+      }
+      if (state.studioScene === 1 && pipSrc.readyState >= 2) {
+        const pw = 280, ph = 200, pad = 24;
+        const coords = [
+          [c.width - pw - pad, c.height - ph - pad],
+          [pad, c.height - ph - pad],
+          [pad, pad],
+          [c.width - pw - pad, pad]
+        ];
+        const [px, py] = coords[state.pipCorner];
+        ctx.save();
+        if (state.pipRound) {
+          ctx.beginPath();
+          ctx.arc(px + pw / 2, py + ph / 2, ph / 2, 0, Math.PI * 2);
+          ctx.clip();
+        }
+        drawCoverVideo(ctx, pipSrc, px, py, pw, ph);
+        ctx.restore();
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 4;
+        if (state.pipRound) {
+          ctx.beginPath();
+          ctx.arc(px + pw / 2, py + ph / 2, ph / 2, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(px, py, pw, ph);
+        }
+      }
+
+      for (const b of state.studioOpsecBoxes) drawTvStaticNoise(ctx, b.x, b.y, b.w, b.h, 'OPSEC OCULTO');
+      if (state.panicStaticActive) drawTvStaticNoise(ctx, 0, 0, c.width, c.height, '🔒 DADO SENSÍVEL OCULTO');
+    }
+
+    function toggleStudioRecording() {
+      const btn = document.getElementById('btnStudioRec');
+      if (!state.studioRecorder || state.studioRecorder.state === 'inactive') {
+        const stream = document.getElementById('studioCanvas').captureStream(30);
+        if (state.recAudioTrack) stream.addTrack(state.recAudioTrack);
+        const mime = getBestMimeType();
+        state.studioChunks = [];
+        state.studioRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        const startT = Date.now();
+        state.studioRecorder.ondataavailable = (e) => { if (e.data.size > 0) state.studioChunks.push(e.data); };
+        state.studioRecorder.onstop = () => {
+          const estDur = Math.max(1, Math.round((Date.now() - startT) / 1000));
+          const blob = new Blob(state.studioChunks, { type: state.studioRecorder.mimeType || 'video/mp4' });
+          saveBlobToDrafts(blob, `EstudioPC_${Date.now().toString().slice(-4)}`, [], estDur, true);
+          switchTab('editor');
+        };
+        state.studioRecorder.start(500);
+        btn.textContent = '⏹️ Parar Estúdio';
+      } else {
+        state.studioRecorder.stop();
+        btn.textContent = '🔴 Gravar Estúdio';
+      }
+    }
+
+    // PeerJS Setup
+    let peerInstance = null, dataConn = null;
+    (function initPeer() {
+      if (!window.Peer) return;
+      const code = 'TN' + Math.floor(100 + Math.random() * 899);
+      document.getElementById('peerRoomCode').textContent = code;
+      try {
+        new QRCode(document.getElementById('peerQrBox'), { text: code, width: 64, height: 64 });
+        peerInstance = new Peer(code);
+        peerInstance.on('connection', (conn) => {
+          dataConn = conn;
+          document.getElementById('peerStatusText').textContent = 'Status: Conectado a ' + conn.peer;
+          conn.on('data', handleRemoteCommand);
+        });
+        peerInstance.on('call', (call) => {
+          call.answer(state.camStream || undefined);
+          call.on('stream', (rem) => {
+            state.remoteStream = rem;
+            const rv = document.getElementById('remoteVideo');
+            rv.srcObject = rem;
+            rv.play().catch(() => {});
+          });
+        });
+      } catch (_) {}
+    })();
+
+    function connectToPeerRoom() {
+      const target = document.getElementById('peerTargetInput').value.trim().toUpperCase();
+      if (!target || !peerInstance) return;
+      dataConn = peerInstance.connect(target);
+      dataConn.on('open', () => { document.getElementById('peerStatusText').textContent = 'Status: Conectado a ' + target; });
+      dataConn.on('data', handleRemoteCommand);
+      if (state.camStream) peerInstance.call(target, state.camStream);
+    }
+
+    function sendRemoteCommand(cmd) {
+      if (!dataConn || !dataConn.open) {
+        alert('Conecte os dois aparelhos primeiro usando o código da sala.');
+        return;
+      }
+      const payload = { cmd };
+      if (cmd === 'SYNC_SCRIPT') payload.script = document.getElementById('scriptInput').value;
+      dataConn.send(payload);
+    }
+
+    function handleRemoteCommand(data) {
+      if (!data) return;
+      if (data.cmd === 'TOGGLE_REC') handleMainRecClick();
+      if (data.cmd === 'PANIC_OPSEC') togglePanicStatic();
+      if (data.cmd === 'SYNC_SCRIPT' && data.script) {
+        document.getElementById('scriptInput').value = data.script;
+        syncScriptToPrompter(data.script);
+        togglePrompterVisibility(true);
+      }
+    }
+
+    // =========================================================================
+    // 10. EDITOR ULTIMATE (NATIVE VIDEO + SYNCED CAPTIONS + AUDIO DIAGNOSTIC)
+    // =========================================================================
+    function openDraftsDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('TioNerdStudioDB_v6', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'id' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveBlobToDrafts(blob, title, errorMarkers, estimatedDuration, autoOpen) {
+      const id = 'draft_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      const draft = {
+        id,
+        title,
+        blob,
+        mimeType: blob.type || 'video/mp4',
+        sizeMb: (blob.size / (1024 * 1024)).toFixed(2),
+        estimatedDuration: estimatedDuration || 0,
+        errorMarkers: errorMarkers || [],
+        script: document.getElementById('scriptInput').value || '',
+        createdAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      };
+      state.drafts.unshift(draft);
+      renderDraftsList();
+      if (autoOpen) openDraftInEditor(draft.id);
+
+      try {
+        const buffer = await blob.arrayBuffer();
+        const db = await openDraftsDb();
+        const tx = db.transaction('drafts', 'readwrite');
+        tx.objectStore('drafts').put({
+          id: draft.id,
+          title: draft.title,
+          buffer,
+          mimeType: draft.mimeType,
+          sizeMb: draft.sizeMb,
+          estimatedDuration: draft.estimatedDuration,
+          errorMarkers: draft.errorMarkers,
+          script: draft.script,
+          createdAt: draft.createdAt
+        });
+      } catch (_) {}
+    }
+
+    async function loadSavedDrafts() {
+      try {
+        const db = await openDraftsDb();
+        const tx = db.transaction('drafts', 'readonly');
+        const req = tx.objectStore('drafts').getAll();
+        req.onsuccess = () => {
+          const rows = (req.result || []).reverse();
+          state.drafts = rows.map(r => ({
+            ...r,
+            blob: r.blob || new Blob([r.buffer], { type: r.mimeType || 'video/mp4' })
+          }));
+          renderDraftsList();
+        };
+      } catch (_) {}
+    }
+
+    function importVideoToDrafts(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      saveBlobToDrafts(file, file.name.replace(/\.[^/.]+$/, ''), [], 0, true);
+    }
+
+    function renderDraftsList() {
+      const container = document.getElementById('draftsContainer');
+      const badge = document.getElementById('draftCountBadge');
+      if (state.drafts.length > 0) {
+        badge.classList.remove('hidden');
+        badge.textContent = state.drafts.length;
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      if (!state.drafts.length) {
+        container.innerHTML = 'Nenhuma gravação salva ainda. Grave na aba Câmera ou importe um vídeo.';
+        return;
+      }
+      container.innerHTML = state.drafts.map(d => `
+        <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div class="min-w-0">
+            <p class="font-bold text-zinc-100 truncate">${d.title}</p>
+            <p class="text-[10px] text-zinc-500">${d.sizeMb || '?'} MB • Salvo às ${d.createdAt}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="openDraftInEditor('${d.id}')" class="px-3 py-1.5 rounded-lg bg-mxgreen text-black font-extrabold text-xs">Editar</button>
+            <button onclick="deleteDraft('${d.id}')" class="px-2 py-1.5 rounded-lg bg-zinc-800 text-red-400 font-bold text-xs">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteDraft(id) {
+      state.drafts = state.drafts.filter(d => d.id !== id);
+      try {
+        const db = await openDraftsDb();
+        const tx = db.transaction('drafts', 'readwrite');
+        tx.objectStore('drafts').delete(id);
+      } catch (_) {}
+      renderDraftsList();
+    }
+
+    function getSafeVideoDuration(vid) {
+      if (vid && Number.isFinite(vid.duration) && vid.duration > 0) return vid.duration;
+      if (state.currentDraft && state.currentDraft.estimatedDuration > 0) return state.currentDraft.estimatedDuration;
+      return 1;
+    }
+
+    async function analyzeDraftAudioHealth(blob) {
+      const diagEl = document.getElementById('audioDiagText');
+      diagEl.textContent = 'Analisando trilha...';
+      diagEl.className = 'text-zinc-400 font-bold';
+      try {
+        const arrBuf = await blob.arrayBuffer();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const audioBuf = await ctx.decodeAudioData(arrBuf);
+        const data = audioBuf.getChannelData(0);
+        let peak = 0;
+        for (let i = 0; i < data.length; i += 64) {
+          const v = Math.abs(data[i]);
+          if (v > peak) peak = v;
+        }
+        if (peak > 0.015) {
+          const db = Math.round(20 * Math.log10(peak));
+          diagEl.textContent = `🔊 Voz OK (${db} dB)`;
+          diagEl.className = 'text-mxgreen font-bold';
+        } else {
+          diagEl.textContent = '⚠️ Áudio muito baixo / mudo';
+          diagEl.className = 'text-red-400 font-bold';
+        }
+      } catch (_) {
+        diagEl.textContent = '🎧 Trilha pronta (use Player iOS)';
+        diagEl.className = 'text-sky-400 font-bold';
+      }
+    }
+
+    function openDraftInEditor(id) {
+      const draft = state.drafts.find(d => d.id === id);
+      if (!draft) return;
+
+      releaseCameraAndMic();
+
+      state.currentDraft = draft;
+      state.editorCuts = [];
+      state.editorCensors = [];
+      state.editorBrolls = [];
+      state.syncedCaptions = [];
+      state.manualCutStartTemp = null;
+      state.editorPlaying = false;
+      state.editorMuted = false;
+
+      document.getElementById('draftsListBox').classList.add('hidden');
+      document.getElementById('activeEditorBox').classList.remove('hidden');
+      document.getElementById('syncedCaptionsEditor').classList.add('hidden');
+      document.getElementById('aiErrorCutsBox').classList.add('hidden');
+      document.getElementById('aiSeoResultBox').classList.add('hidden');
+      document.getElementById('editorDraftTitle').textContent = draft.title;
+      document.getElementById('editorDraftMeta').textContent = `${draft.sizeMb || '?'} MB • ${formatTime(draft.estimatedDuration)}`;
+      document.getElementById('btnEditorPlay').textContent = '▶ Play';
+      updateEditorMuteUi();
+
+      const vid = document.getElementById('editorVideo');
+      vid.pause();
+      vid.controls = false;
+      vid.muted = false;
+      vid.volume = 1.0;
+      vid.src = URL.createObjectURL(draft.blob);
+      vid.load();
+
+      analyzeDraftAudioHealth(draft.blob);
+
+      vid.onloadedmetadata = () => {
+        const c = document.getElementById('editorOverlayCanvas');
+        const wrap = document.getElementById('editorCanvasWrap');
+        if (vid.videoWidth > vid.videoHeight) {
+          c.width = 1280;
+          c.height = 720;
+          wrap.style.aspectRatio = '16/9';
+        } else {
+          c.width = 720;
+          c.height = 1280;
+          wrap.style.aspectRatio = '9/16';
+        }
+        const dur = getSafeVideoDuration(vid);
+        document.getElementById('editorDraftMeta').textContent = `${draft.sizeMb || '?'} MB • ${formatTime(dur)}`;
+        setEditorSpeed(1.0);
+        drawEditorWaveform();
+      };
+
+      vid.onended = () => {
+        state.editorPlaying = false;
+        document.getElementById('btnEditorPlay').textContent = '▶ Play';
+        if (state.bgmAudioEl) state.bgmAudioEl.pause();
+      };
+
+      const errBox = document.getElementById('errorMarkersList');
+      errBox.innerHTML = (draft.errorMarkers || []).map(sec => `
+        <button onclick="quickCutAroundError(${sec})" class="px-2 py-1 rounded bg-red-600/20 border border-red-500/40 text-red-300 text-[10px] font-bold">
+          ✂️ Cortar erro em ${formatTime(sec)}
+        </button>
+      `).join('');
+
+      renderEditorCensorList();
+    }
+
+    function downloadRawDraft() {
+      if (!state.currentDraft) return;
+      const ext = (state.currentDraft.mimeType || '').includes('webm') ? 'webm' : 'mp4';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(state.currentDraft.blob);
+      a.download = `${state.currentDraft.title}_Bruto.${ext}`;
+      a.click();
+    }
+
+    function closeActiveDraft() {
+      const vid = document.getElementById('editorVideo');
+      vid.pause();
+      state.editorPlaying = false;
+      state.currentDraft = null;
+      document.getElementById('activeEditorBox').classList.add('hidden');
+      document.getElementById('draftsListBox').classList.remove('hidden');
+    }
+
+    function toggleEditorPlay() {
+      const vid = document.getElementById('editorVideo');
+      const btn = document.getElementById('btnEditorPlay');
+      if (vid.paused) {
+        vid.muted = state.editorMuted;
+        vid.volume = 1.0;
+        vid.playbackRate = state.editorSpeed;
+        vid.play().then(() => {
+          state.editorPlaying = true;
+          btn.textContent = '⏸ Pausar';
+        }).catch(() => {
+          vid.controls = true;
+        });
+        if (state.bgmAudioEl) {
+          state.bgmAudioEl.volume = state.bgmVolume;
+          state.bgmAudioEl.play().catch(() => {});
+        }
+      } else {
+        vid.pause();
+        state.editorPlaying = false;
+        btn.textContent = '▶ Play';
+        if (state.bgmAudioEl) state.bgmAudioEl.pause();
+      }
+    }
+
+    function toggleEditorMute() {
+      state.editorMuted = !state.editorMuted;
+      const vid = document.getElementById('editorVideo');
+      vid.muted = state.editorMuted;
+      if (!state.editorMuted) vid.volume = 1.0;
+      updateEditorMuteUi();
+    }
+
+    function toggleNativeVideoControls() {
+      const vid = document.getElementById('editorVideo');
+      const overlay = document.getElementById('editorOverlayCanvas');
+      vid.controls = !vid.controls;
+      overlay.style.pointerEvents = vid.controls ? 'none' : 'auto';
+    }
+
+    function updateEditorMuteUi() {
+      const btn = document.getElementById('btnEditorMuteToggle');
+      if (state.editorMuted) {
+        btn.textContent = '🔇 Mudo';
+        btn.className = 'px-2.5 py-1.5 rounded-xl bg-red-950 border border-red-500/50 text-red-300 font-bold text-xs';
+      } else {
+        btn.textContent = '🔊 Som ON';
+        btn.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-950 border border-mxgreen/40 text-mxgreen font-bold text-xs';
+      }
+    }
+
+    function setEditorSpeed(val) {
+      const spd = Math.min(2.0, Math.max(0.5, parseFloat(val) || 1.0));
+      state.editorSpeed = spd;
+      const vid = document.getElementById('editorVideo');
+      vid.preservesPitch = true;
+      vid.webkitPreservesPitch = true;
+      vid.playbackRate = spd;
+
+      document.getElementById('editorSpeedSlider').value = spd.toFixed(2);
+      document.getElementById('editorSpeedBadge').textContent = spd.toFixed(2) + 'x';
+
+      const dur = getSafeVideoDuration(vid);
+      document.getElementById('editorAdjustedDurLabel').textContent = `${formatTime(dur)} → ${formatTime(dur / spd)}`;
+
+      const presets = { '075': 0.75, '090': 0.90, '100': 1.00, '115': 1.15, '130': 1.30, '150': 1.50 };
+      Object.entries(presets).forEach(([k, p]) => {
+        document.getElementById('spd_' + k).className = Math.abs(spd - p) < 0.01
+          ? 'py-1 rounded bg-mxgreen text-black font-bold'
+          : 'py-1 rounded bg-zinc-800 text-zinc-300 font-bold';
+      });
+    }
+
+    function seekEditorTimeline(val) {
+      const vid = document.getElementById('editorVideo');
+      const dur = getSafeVideoDuration(vid);
+      if (dur > 0) vid.currentTime = (Number(val) / 1000) * dur;
+    }
+
+    function setManualTrimStart() {
+      const t = document.getElementById('editorVideo').currentTime;
+      if (t > 0.1) { state.editorCuts.push({ start: 0, end: t }); drawEditorWaveform(); }
+    }
+
+    function setManualTrimEnd() {
+      const vid = document.getElementById('editorVideo');
+      const dur = getSafeVideoDuration(vid);
+      if (dur && vid.currentTime < dur - 0.1) { state.editorCuts.push({ start: vid.currentTime, end: dur }); drawEditorWaveform(); }
+    }
+
+    function markManualCutPoint() {
+      const t = document.getElementById('editorVideo').currentTime;
+      const btn = document.getElementById('btnMarkCutStart');
+      if (state.manualCutStartTemp === null) {
+        state.manualCutStartTemp = t;
+        btn.textContent = `✂️ Início em ${formatTime(t)} — Toque aqui no Fim do Corte`;
+        btn.className = 'py-1.5 px-2 rounded-lg bg-red-600 text-white font-bold col-span-2 animate-pulse';
+      } else {
+        const s = Math.min(state.manualCutStartTemp, t);
+        const e = Math.max(state.manualCutStartTemp, t);
+        if (e - s > 0.15) state.editorCuts.push({ start: s, end: e });
+        state.manualCutStartTemp = null;
+        btn.textContent = '✂️ Marcar Início/Fim de Corte Manual no Meio';
+        btn.className = 'py-1.5 px-2 rounded-lg bg-amber-600/25 border border-amber-500/50 text-amber-300 font-bold col-span-2';
+        drawEditorWaveform();
+      }
+    }
+
+    function quickCutAroundError(sec) {
+      const vid = document.getElementById('editorVideo');
+      const dur = getSafeVideoDuration(vid);
+      state.editorCuts.push({ start: Math.max(0, sec - 2.5), end: Math.min(dur, sec + 0.5) });
+      drawEditorWaveform();
+    }
+
+    async function autoCutSilences() {
+      if (!state.currentDraft) return;
+      try {
+        const arrBuf = await state.currentDraft.blob.arrayBuffer();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const audioBuf = await ctx.decodeAudioData(arrBuf);
+        const data = audioBuf.getChannelData(0);
+        const sr = audioBuf.sampleRate;
+        const winSize = Math.floor(sr * 0.25);
+        let silentStart = null;
+        const newCuts = [];
+
+        for (let i = 0; i < data.length; i += winSize) {
+          let sum = 0;
+          const end = Math.min(data.length, i + winSize);
+          for (let j = i; j < end; j++) sum += data[j] * data[j];
+          const rms = Math.sqrt(sum / (end - i));
+          const t = i / sr;
+          if (rms < 0.012) {
+            if (silentStart === null) silentStart = t;
+          } else {
+            if (silentStart !== null && (t - silentStart) >= 0.85) newCuts.push({ start: silentStart + 0.15, end: t - 0.1 });
+            silentStart = null;
+          }
+        }
+        state.editorCuts.push(...newCuts);
+        drawEditorWaveform();
+        alert(`⚡ ${newCuts.length} pausa(s) silenciosa(s) cortada(s)!`);
+      } catch (_) {
+        alert('Use os botões de Corte Manual acima para recortar os trechos desejados.');
+      }
+    }
+
+    function clearAllCuts() { state.editorCuts = []; state.manualCutStartTemp = null; drawEditorWaveform(); }
+
+    function drawEditorWaveform() {
+      const c = document.getElementById('waveformCanvas');
+      const ctx = c.getContext('2d');
+      const vid = document.getElementById('editorVideo');
+      const dur = getSafeVideoDuration(vid);
+
+      ctx.fillStyle = '#090d12';
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.fillStyle = '#00ff88';
+      for (let x = 4; x < c.width; x += 6) {
+        const h = 8 + Math.abs(Math.sin(x * 0.15) * 26);
+        ctx.fillRect(x, (c.height - h) / 2, 3, h);
+      }
+
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.72)';
+      for (const cut of state.editorCuts) {
+        const x1 = (cut.start / dur) * c.width;
+        const x2 = (cut.end / dur) * c.width;
+        ctx.fillRect(x1, 0, Math.max(3, x2 - x1), c.height);
+      }
+
+      const px = ((vid.currentTime || 0) / dur) * c.width;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - 1, 0, 3, c.height);
+    }
+
+    // OPSEC Censor Boxes
+    function addEditorCensorBox() {
+      const vid = document.getElementById('editorVideo');
+      const c = document.getElementById('editorOverlayCanvas');
+      const cur = vid.currentTime || 0;
+      const dur = getSafeVideoDuration(vid);
+      const start = cur >= dur - 0.5 ? 0 : Number(cur.toFixed(1));
+      const end = Number(Math.min(dur, start + 5).toFixed(1));
+
+      state.editorCensors.push({
+        id: Date.now(),
+        x: Math.round(c.width * 0.2),
+        y: Math.round(c.height * 0.35),
+        w: Math.round(c.width * 0.6),
+        h: Math.round(c.height * 0.16),
+        start,
+        end,
+        mode: 'static'
+      });
+      renderEditorCensorList();
+    }
+
+    function cycleCensorMode(id) {
+      const box = state.editorCensors.find(b => b.id === id);
+      if (!box) return;
+      const order = ['static', 'mosaic', 'black'];
+      box.mode = order[(order.indexOf(box.mode) + 1) % order.length];
+      renderEditorCensorList();
+    }
+
+    function updateCensorTime(id, field, val) {
+      const box = state.editorCensors.find(b => b.id === id);
+      if (box) box[field] = parseFloat(val) || 0;
+    }
+
+    function removeCensorBox(id) {
+      state.editorCensors = state.editorCensors.filter(b => b.id !== id);
+      renderEditorCensorList();
+    }
+
+    function renderEditorCensorList() {
+      const list = document.getElementById('editorCensorList');
+      const labels = { static: '📺 Chiado TV', mosaic: '🟦 Mosaico', black: '⬛ Tarja Preta' };
+      list.innerHTML = state.editorCensors.map((b, idx) => `
+        <div class="flex items-center justify-between gap-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-[11px]">
+          <button onclick="cycleCensorMode(${b.id})" class="px-2 py-1 rounded bg-red-600/25 border border-red-500/40 text-red-300 font-bold">
+            #${idx + 1} ${labels[b.mode]}
+          </button>
+          <div class="flex items-center gap-1 font-mono">
+            <input type="number" step="0.5" value="${b.start}" onchange="updateCensorTime(${b.id}, 'start', this.value)" class="w-12 bg-zinc-900 border border-zinc-700 rounded px-1 py-0.5 text-center text-white" />
+            <span>s –</span>
+            <input type="number" step="0.5" value="${b.end}" onchange="updateCensorTime(${b.id}, 'end', this.value)" class="w-12 bg-zinc-900 border border-zinc-700 rounded px-1 py-0.5 text-center text-white" />
+            <span>s</span>
+          </div>
+          <button onclick="removeCensorBox(${b.id})" class="px-2 py-1 text-zinc-400 hover:text-white">✕</button>
+        </div>
+      `).join('');
+    }
+
+    // Touch & Pointer Dragging / Resizing on Editor Overlay Canvas
+    (function setupEditorCensorDrag() {
+      const canvas = document.getElementById('editorOverlayCanvas');
+      let activeBox = null, dragMode = null, offsetX = 0, offsetY = 0;
+
+      function getCanvasPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
+        };
+      }
+
+      function onDown(clientX, clientY, e) {
+        if (!state.editorCensors.length) return;
+        const pt = getCanvasPoint(clientX, clientY);
+        const cur = document.getElementById('editorVideo').currentTime || 0;
+
+        for (let i = state.editorCensors.length - 1; i >= 0; i--) {
+          const b = state.editorCensors[i];
+          if (cur < b.start || cur > b.end) continue;
+          if (Math.abs(pt.x - (b.x + b.w)) < 44 && Math.abs(pt.y - (b.y + b.h)) < 44) {
+            activeBox = b;
+            dragMode = 'resize';
+            if (e) e.preventDefault();
+            return;
+          }
+          if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+            activeBox = b;
+            dragMode = 'move';
+            offsetX = pt.x - b.x;
+            offsetY = pt.y - b.y;
+            if (e) e.preventDefault();
+            return;
+          }
+        }
+      }
+
+      function onMove(clientX, clientY, e) {
+        if (!activeBox) return;
+        if (e) e.preventDefault();
+        const pt = getCanvasPoint(clientX, clientY);
+        if (dragMode === 'move') {
+          activeBox.x = Math.max(0, Math.min(canvas.width - activeBox.w, pt.x - offsetX));
+          activeBox.y = Math.max(0, Math.min(canvas.height - activeBox.h, pt.y - offsetY));
+        } else if (dragMode === 'resize') {
+          activeBox.w = Math.max(60, Math.min(canvas.width - activeBox.x, pt.x - activeBox.x));
+          activeBox.h = Math.max(40, Math.min(canvas.height - activeBox.y, pt.y - activeBox.y));
+        }
+      }
+
+      canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 1) onDown(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+      canvas.addEventListener('touchmove', (e) => { if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+      canvas.addEventListener('touchend', () => { activeBox = null; });
+      canvas.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY, e));
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY, e));
+      window.addEventListener('mouseup', () => { activeBox = null; });
+    })();
+
+    function loadEditorBgm(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      document.getElementById('bgmFileName').textContent = '🎵 ' + file.name;
+      state.bgmAudioEl = new Audio(URL.createObjectURL(file));
+      state.bgmAudioEl.loop = true;
+      state.bgmAudioEl.volume = state.bgmVolume;
+    }
+
+    function setBgmVolume(vol) { state.bgmVolume = vol; if (state.bgmAudioEl) state.bgmAudioEl.volume = vol; }
+
+    function addEditorBroll(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const cur = document.getElementById('editorVideo').currentTime || 0;
+        state.editorBrolls.push({ id: Date.now(), img, name: file.name, start: cur, end: cur + 4 });
+        document.getElementById('editorBrollList').innerHTML = state.editorBrolls.map((b, i) => `
+          <div class="flex justify-between items-center bg-zinc-950 p-2 rounded-lg border border-zinc-800">
+            <span class="truncate">🖼️ #${i + 1} ${b.name} (${b.start.toFixed(1)}s–${b.end.toFixed(1)}s)</span>
+            <button onclick="state.editorBrolls = state.editorBrolls.filter(x => x.id !== ${b.id}); this.parentElement.remove();" class="text-red-400 font-bold px-1">✕</button>
+          </div>
+        `).join('');
+      };
+      img.src = URL.createObjectURL(file);
+    }
+
+    // Draw ONLY overlays (censors, B-roll, AI synced captions) on transparent canvas over native <video>
+    function drawOverlaysOnly(ctx, c, vid, cur, isExportRender) {
+      const dur = getSafeVideoDuration(vid);
+
+      for (const br of state.editorBrolls) {
+        if (cur >= br.start && cur <= br.end) {
+          const bw = c.width * 0.84;
+          const bh = c.height * 0.36;
+          const bx = (c.width - bw) / 2;
+          const by = c.height * 0.12;
+          ctx.drawImage(br.img, bx, by, bw, bh);
+          ctx.strokeStyle = '#00ff88';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(bx, by, bw, bh);
+        }
+      }
+
+      for (const box of state.editorCensors) {
+        if (cur >= box.start && cur <= box.end) {
+          if (box.mode === 'static') {
+            drawTvStaticNoise(ctx, box.x, box.y, box.w, box.h, 'DADO OCULTO');
+          } else if (box.mode === 'mosaic') {
+            if (isExportRender) drawPixelMosaic(ctx, box.x, box.y, box.w, box.h);
+            else {
+              ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+              ctx.fillRect(box.x, box.y, box.w, box.h);
+            }
+          } else {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(box.x, box.y, box.w, box.h);
+          }
+
+          if (!isExportRender) {
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 6]);
+            ctx.strokeRect(box.x, box.y, box.w, box.h);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(box.x + box.w - 18, box.y + box.h - 18, 18, 18);
+          }
+        }
+      }
+
+      // Captions: Prioritize Gemini AI timestamped captions; fallback to linear script distribution
+      if (document.getElementById('chkEdCaptions').checked) {
+        let activeCaption = '';
+        if (state.syncedCaptions.length > 0) {
+          const found = state.syncedCaptions.find(cap => cur >= cap.start && cur <= cap.end);
+          if (found) activeCaption = found.text;
+        } else if (state.currentDraft && state.currentDraft.script && dur > 0) {
+          const words = state.currentDraft.script.trim().split(/\s+/);
+          if (words.length > 1) {
+            const idx = Math.min(words.length - 1, Math.floor((cur / dur) * words.length));
+            activeCaption = words.slice(Math.max(0, idx - 1), idx + 2).join(' ');
+          }
+        }
+
+        if (activeCaption) {
+          ctx.font = '900 34px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 7;
+          ctx.strokeText(activeCaption, c.width / 2, c.height * 0.78);
+          ctx.fillStyle = '#facc15';
+          ctx.fillText(activeCaption, c.width / 2, c.height * 0.78);
+        }
+      }
+
+      if (document.getElementById('chkEdHandle').checked) {
+        const hTxt = document.getElementById('edHandleText').value.trim() || '@TioNerdOne';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.fillRect(28, 36, 220, 42);
+        ctx.fillStyle = '#00ff88';
+        ctx.font = 'bold 20px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(hTxt, 44, 63);
+      }
+
+      if (document.getElementById('chkEdDisclaimer').checked) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+        ctx.fillRect(0, c.height - 46, c.width, 46);
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚠️ Conteúdo educativo — não é recomendação financeira', c.width / 2, c.height - 18);
+      }
+    }
+
+    function renderEditorOverlay() {
+      const c = document.getElementById('editorOverlayCanvas');
+      const ctx = c.getContext('2d');
+      const vid = document.getElementById('editorVideo');
+      const dur = getSafeVideoDuration(vid);
+
+      if (!vid.paused && state.editorCuts.length) {
+        const t = vid.currentTime;
+        for (const cut of state.editorCuts) {
+          if (t >= cut.start && t < cut.end) {
+            vid.currentTime = cut.end + 0.02;
+            break;
+          }
+        }
+      }
+
+      document.getElementById('editorTimeLabel').textContent = `${formatTime(vid.currentTime)} / ${formatTime(dur)}`;
+      document.getElementById('editorSeekSlider').value = Math.min(1000, Math.round(((vid.currentTime || 0) / dur) * 1000));
+      drawEditorWaveform();
+
+      ctx.clearRect(0, 0, c.width, c.height);
+      drawOverlaysOnly(ctx, c, vid, vid.currentTime || 0, false);
+    }
+
+    function startExportWithOpsecCheck() {
+      if (confirm('Revisão OPSEC final: confirma que nenhuma seed phrase, chave privada ou dado pessoal ficou visível sem tarja?')) {
+        exportEditedVideo();
+      }
+    }
+
+    async function exportEditedVideo() {
+      const vid = document.getElementById('editorVideo');
+      const dur = getSafeVideoDuration(vid);
+      if (!dur) return;
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = vid.videoWidth || 720;
+      exportCanvas.height = vid.videoHeight || 1280;
+      const ectx = exportCanvas.getContext('2d');
+
+      const progBox = document.getElementById('exportProgressBox');
+      progBox.classList.remove('hidden');
+
+      vid.pause();
+      vid.currentTime = 0;
+      vid.muted = false;
+      vid.volume = 1.0;
+      vid.playbackRate = state.editorSpeed;
+
+      const stream = exportCanvas.captureStream(30);
+      try {
+        const vStream = vid.captureStream ? vid.captureStream() : (vid.mozCaptureStream ? vid.mozCaptureStream() : null);
+        if (vStream && vStream.getAudioTracks().length) stream.addTrack(vStream.getAudioTracks()[0]);
+      } catch (_) {}
+
+      const mime = getBestMimeType();
+      const chunks = [];
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+      recorder.onstop = () => {
+        progBox.classList.add('hidden');
+        const outType = recorder.mimeType || 'video/mp4';
+        const ext = outType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: outType });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${state.currentDraft.title}_Editado.${ext}`;
+        a.click();
+      };
+
+      let rendering = true;
+      function renderExportFrame() {
+        if (!rendering) return;
+        if (vid.readyState >= 2) drawCoverVideo(ectx, vid, 0, 0, exportCanvas.width, exportCanvas.height);
+        drawOverlaysOnly(ectx, exportCanvas, vid, vid.currentTime || 0, true);
+        requestAnimationFrame(renderExportFrame);
+      }
+
+      recorder.start(500);
+      renderExportFrame();
+      vid.play();
+      if (state.bgmAudioEl) {
+        state.bgmAudioEl.currentTime = 0;
+        state.bgmAudioEl.volume = state.bgmVolume;
+        state.bgmAudioEl.play().catch(() => {});
+      }
+
+      const timer = setInterval(() => {
+        const pct = Math.min(100, Math.round(((vid.currentTime || 0) / dur) * 100));
+        document.getElementById('exportPctText').textContent = pct + '%';
+        document.getElementById('exportPctBar').style.width = pct + '%';
+        if (vid.ended || (vid.currentTime || 0) >= dur - 0.08) {
+          clearInterval(timer);
+          rendering = false;
+          vid.pause();
+          if (state.bgmAudioEl) state.bgmAudioEl.pause();
+          recorder.stop();
+        }
+      }, 150);
+    }
+
+    // Thumbnail Generator (1280x720)
+    function openThumbnailModal() {
+      document.getElementById('thumbModal').classList.remove('hidden');
+      renderThumbnailPreview();
+    }
+
+    function renderThumbnailPreview() {
+      const tc = document.getElementById('thumbCanvas');
+      const ctx = tc.getContext('2d');
+      const vid = document.getElementById('editorVideo');
+
+      ctx.fillStyle = '#050807';
+      ctx.fillRect(0, 0, 1280, 720);
+      if (vid.readyState >= 2) drawCoverVideo(ctx, vid, 0, 0, 1280, 720);
+
+      const grad = ctx.createLinearGradient(0, 320, 0, 720);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.88)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 320, 1280, 400);
+
+      const headline = (document.getElementById('thumbHeadlineInput').value || '').toUpperCase();
+      ctx.font = '900 76px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 14;
+      ctx.strokeText(headline, 640, 640);
+      ctx.fillStyle = '#00ff88';
+      ctx.fillText(headline, 640, 640);
+    }
+
+    function downloadThumbnailPng() {
+      const a = document.createElement('a');
+      a.href = document.getElementById('thumbCanvas').toDataURL('image/png');
+      a.download = `Capa_TioNerd_${Date.now().toString().slice(-4)}.png`;
+      a.click();
+    }
+
+    // =========================================================================
+    // 11. NAVIGATION & INITIALIZATION
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['gravar', 'estudio', 'narrar', 'conectar', 'editor'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById('nav-' + t);
+        nav.className = (t === tab)
+          ? 'relative py-1.5 rounded-xl bg-mxgreen text-black flex flex-col items-center gap-0.5'
+          : 'relative py-1.5 rounded-xl text-zinc-400 hover:text-white flex flex-col items-center gap-0.5';
+      });
+
+      if (tab === 'editor' || tab === 'conectar') {
+        togglePrompterVisibility(false);
+      }
+
+      if (tab === 'editor') {
+        releaseCameraAndMic();
+      } else if (tab === 'gravar' || tab === 'estudio' || tab === 'narrar') {
+        if (!state.camStream) initCameraAndMic();
+      }
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key.toLowerCase() === 'b') togglePanicStatic();
+      if (['1', '2', '3', '4'].includes(e.key) && state.activeTab === 'estudio') setStudioScene(Number(e.key));
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (isIOS) document.getElementById('iosStudioNotice').classList.remove('hidden');
+      updateGeminiStatusBadge();
+      loadSavedScriptsLibrary();
+      initCameraAndMic();
+      loadSavedDrafts();
+      requestAnimationFrame(mainLoop);
+    });
+  </script>
+</body>
+</html>
